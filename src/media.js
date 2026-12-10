@@ -1,0 +1,590 @@
+const $ = selector => document.querySelector(selector);
+const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
+
+function formatTime(value) {
+  if (!Number.isFinite(value) || value < 0) return "0:00";
+  const seconds = Math.floor(value);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function parseVttTime(value) {
+  const match = value.trim().match(/^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})$/);
+  if (!match) return NaN;
+  return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
+}
+
+function parseVtt(text) {
+  return text.replace(/^\uFEFF/, "").split(/\r?\n\s*\r?\n/).flatMap(block => {
+    const lines = block.split(/\r?\n/);
+    const timingIndex = lines.findIndex(line => line.includes("-->"));
+    if (timingIndex < 0) return [];
+    const [start, end] = lines[timingIndex].split("-->").map(part => part.trim().split(/\s+/)[0]);
+    const from = parseVttTime(start);
+    const to = parseVttTime(end);
+    const caption = lines.slice(timingIndex + 1).join("\n").trim();
+    return Number.isFinite(from) && Number.isFinite(to) && to > from && caption ? [{ from, to, caption }] : [];
+  });
+}
+
+export function setupMediaUI(walker, audio, stage, crowd) {
+  const layer = $("#media-layer");
+  const panel = $("#media-panel");
+  const toggle = $("#media-toggle");
+  const close = $("#media-close");
+  const status = $("#media-status");
+  const audioElement = $("#local-audio-source");
+  const videoElement = $("#local-video-source");
+  const urls = new Set();
+  const tracks = [];
+  let activeTrack = -1;
+  let videoUrl = null;
+  let musicConnected = false;
+  let videoConnected = false;
+  let loopTrack = false;
+  let loopVideo = false;
+  let cues = [];
+
+  const setStatus = (message, kind = "info") => {
+    status.textContent = message;
+    status.classList.toggle("error", kind === "error");
+    status.classList.toggle("ready", kind === "ready");
+  };
+  const makeUrl = file => {
+    const url = URL.createObjectURL(file);
+    urls.add(url);
+    return url;
+  };
+  const releaseUrl = url => {
+    if (url && urls.delete(url)) URL.revokeObjectURL(url);
+  };
+  const updateClearButton = () => {
+    $("#media-clear").disabled = tracks.length === 0 && !videoUrl && cues.length === 0;
+  };
+  const updateSyncAvailability = () => {
+    $("#sync-audio").disabled = activeTrack < 0 || !videoUrl;
+  };
+  const setPanelOpen = open => {
+    layer.classList.toggle("open", open);
+    layer.setAttribute("aria-hidden", String(!open));
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "關閉演出媒體播放器（M）" : "打開演出媒體播放器（M）");
+    document.body.classList.toggle("media-open", open);
+    walker.inputPaused = open;
+    if (open) {
+      walker.keys.clear();
+      walker.jumpRequested = false;
+      if (walker.locked) document.exitPointerLock();
+      close.focus();
+    } else {
+      toggle.focus();
+    }
+  };
+  const selectTab = name => {
+    for (const tab of document.querySelectorAll("[data-media-tab]")) {
+      const selected = tab.dataset.mediaTab === name;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    for (const content of document.querySelectorAll("[data-media-content]")) {
+      content.hidden = content.dataset.mediaContent !== name;
+    }
+  };
+
+  toggle.addEventListener("click", () => setPanelOpen(!layer.classList.contains("open")));
+  close.addEventListener("click", () => setPanelOpen(false));
+  $("#media-backdrop").addEventListener("click", () => setPanelOpen(false));
+  for (const tab of document.querySelectorAll("[data-media-tab]")) {
+    tab.addEventListener("click", () => selectTab(tab.dataset.mediaTab));
+  }
+  document.addEventListener("keydown", event => {
+    if (!layer.classList.contains("open")) {
+      const isEditing = event.target instanceof HTMLElement && event.target.matches("input, textarea, select, [contenteditable='true']");
+      if (!isEditing && !document.body.classList.contains("help-open") && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        setPanelOpen(true);
+      }
+      return;
+    }
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setPanelOpen(false);
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = [...panel.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")]
+        .filter(element => !element.closest("[hidden]") && element.type !== "file");
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+    if (event.target.matches?.("[role='tab']") && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
+      const tabs = [...document.querySelectorAll("[data-media-tab]")];
+      const current = tabs.indexOf(event.target);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+      event.preventDefault();
+      selectTab(tabs[next].dataset.mediaTab);
+      tabs[next].focus();
+    }
+  });
+
+  const renderTracks = () => {
+    const list = $("#track-list");
+    list.replaceChildren();
+    $("#track-count").textContent = `${tracks.length} 首`;
+    if (!tracks.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-list";
+      empty.textContent = "尚未新增曲目";
+      list.append(empty);
+    } else {
+      tracks.forEach((track, index) => {
+        const row = document.createElement("div");
+        row.className = "track-item";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "track-row";
+        button.classList.toggle("active", index === activeTrack);
+        button.setAttribute("aria-pressed", String(index === activeTrack));
+        const number = document.createElement("span");
+        number.className = "track-number";
+        number.textContent = String(index + 1).padStart(2, "0");
+        const name = document.createElement("span");
+        name.className = "track-title";
+        name.textContent = track.name;
+        button.append(number, name);
+        button.addEventListener("click", () => loadTrack(index));
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "track-remove";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `從播放清單移除 ${track.name}`);
+        remove.addEventListener("click", () => removeTrack(index));
+        row.append(button, remove);
+        list.append(row);
+      });
+    }
+    updateSyncAvailability();
+    updateClearButton();
+    updateAudioButton();
+  };
+
+  const updateAudioProgress = () => {
+    const duration = audioElement.duration;
+    const valid = Number.isFinite(duration) && duration > 0;
+    $("#audio-current").textContent = formatTime(audioElement.currentTime);
+    $("#audio-duration").textContent = valid ? formatTime(duration) : "0:00";
+    $("#audio-seek").value = valid ? String(Math.round(audioElement.currentTime / duration * 1000)) : "0";
+    $("#audio-seek").disabled = !valid;
+  };
+  const updateVideoProgress = () => {
+    const duration = videoElement.duration;
+    const valid = Number.isFinite(duration) && duration > 0;
+    $("#video-current").textContent = formatTime(videoElement.currentTime);
+    $("#video-duration").textContent = valid ? formatTime(duration) : "0:00";
+    $("#video-seek").value = valid ? String(Math.round(videoElement.currentTime / duration * 1000)) : "0";
+    $("#video-seek").disabled = !valid;
+  };
+  const syncEnabled = () => $("#sync-audio").checked && Boolean(videoUrl);
+  const loadTrack = (index, resume = true) => {
+    if (!tracks.length) return;
+    const wasPlaying = !audioElement.paused;
+    audioElement.pause();
+    activeTrack = (index + tracks.length) % tracks.length;
+    audioElement.src = tracks[activeTrack].url;
+    audioElement.load();
+    $("#audio-name").textContent = tracks[activeTrack].name;
+    $("#audio-state").textContent = "已載入 · 按播放開始";
+    renderTracks();
+    updateAudioProgress();
+    if (resume && wasPlaying && !syncEnabled()) playMusic();
+    if (resume && !videoElement.paused && syncEnabled()) playSyncedAudio();
+  };
+  const removeTrack = index => {
+    const wasActive = index === activeTrack;
+    const wasPlaying = !audioElement.paused;
+    if (wasActive) audioElement.pause();
+    const [removed] = tracks.splice(index, 1);
+    releaseUrl(removed?.url);
+    if (wasActive && tracks.length) {
+      activeTrack = Math.min(index, tracks.length - 1);
+      loadTrack(activeTrack);
+      if (wasPlaying && !$("#sync-audio").checked) playMusic();
+    } else if (wasActive) {
+      activeTrack = -1;
+      audioElement.removeAttribute("src");
+      audioElement.load();
+      $("#audio-name").textContent = "尚未選擇曲目";
+      $("#audio-state").textContent = "選擇音訊檔案，建立播放清單";
+      if ($("#sync-audio").checked) {
+        $("#sync-audio").checked = false;
+        videoElement.muted = false;
+      }
+      updateAudioButton();
+      updateAudioProgress();
+      renderTracks();
+    } else {
+      if (index < activeTrack) activeTrack -= 1;
+      renderTracks();
+    }
+    setStatus(`已從播放清單移除：${removed?.name || "曲目"}`, "ready");
+  };
+  const updateAudioButton = () => {
+    const playing = !audioElement.paused;
+    const button = $("#audio-play");
+    button.disabled = activeTrack < 0;
+    button.innerHTML = playing ? "Ⅱ <span>暫停</span>" : "▶ <span>播放</span>";
+    button.setAttribute("aria-label", playing ? "暫停音樂" : "播放音樂");
+    $("#audio-state").textContent = playing ? "正在播放" : activeTrack < 0 ? "選擇音訊檔案，建立播放清單" : "已載入 · 按播放開始";
+    $("#audio-previous").disabled = activeTrack < 0;
+    $("#audio-next").disabled = activeTrack < 0;
+  };
+  const playMusic = async () => {
+    if (activeTrack < 0) return;
+    if (syncEnabled()) {
+      await playVideo();
+      return;
+    }
+    videoElement.pause();
+    videoElement.muted = false;
+    const resume = audio.resume();
+    const channel = audio.connectMedia(audioElement, "music");
+    musicConnected = Boolean(channel);
+    audioElement.volume = musicConnected ? 1 : Number($("#music-volume").value);
+    try {
+      await Promise.all([resume, audioElement.play()]);
+      setStatus(`正在播放：${tracks[activeTrack].name}`, "ready");
+    } catch {
+      setStatus("無法播放這首音訊。請換成瀏覽器支援的格式後再試。", "error");
+    }
+  };
+  const playSyncedAudio = async () => {
+    if (activeTrack < 0 || !videoUrl) return;
+    const channel = audio.connectMedia(audioElement, "music");
+    musicConnected = Boolean(channel);
+    audioElement.volume = musicConnected ? 1 : Number($("#music-volume").value);
+    const duration = audioElement.duration;
+    if (Number.isFinite(duration) && duration > 0) audioElement.currentTime = videoElement.currentTime % duration;
+    try {
+      await audioElement.play();
+    } catch {
+      setStatus("同步音軌無法播放，請重新按播放。", "error");
+    }
+  };
+  const playVideo = async () => {
+    if (!videoUrl) return;
+    const resume = audio.resume();
+    const channel = audio.connectMedia(videoElement, "stage");
+    videoConnected = Boolean(channel);
+    videoElement.volume = videoConnected ? 1 : Number($("#stage-volume").value);
+    const shouldSync = syncEnabled() && activeTrack >= 0;
+    videoElement.muted = shouldSync;
+    const plays = [resume, videoElement.play()];
+    if (shouldSync) {
+      const musicChannel = audio.connectMedia(audioElement, "music");
+      musicConnected = Boolean(musicChannel);
+      audioElement.volume = musicConnected ? 1 : Number($("#music-volume").value);
+      if (Number.isFinite(audioElement.duration) && audioElement.duration > 0) audioElement.currentTime = videoElement.currentTime % audioElement.duration;
+      plays.push(audioElement.play());
+    } else {
+      audioElement.pause();
+    }
+    try {
+      await Promise.all(plays);
+      setStatus(shouldSync ? "影片與所選曲目同步播放。" : "舞台影片正在播放。", "ready");
+    } catch {
+      videoElement.pause();
+      audioElement.pause();
+      setStatus("無法播放這部影片。請確認瀏覽器支援此格式，或重新選擇檔案。", "error");
+    }
+  };
+  $("#audio-choose").addEventListener("click", () => $("#audio-files").click());
+  $("#audio-files").addEventListener("change", event => {
+    const files = [...event.target.files];
+    event.target.value = "";
+    const rejected = files.filter(file => file.size === 0 || (file.type && !file.type.startsWith("audio/")));
+    const accepted = files.filter(file => file.size > 0 && (!file.type || file.type.startsWith("audio/")));
+    for (const file of accepted) tracks.push({ name: file.name, url: makeUrl(file) });
+    if (activeTrack < 0 && tracks.length) loadTrack(0);
+    renderTracks();
+    if (rejected.length) setStatus(`${accepted.length} 首已加入；${rejected.length} 個檔案不是可辨識的音訊檔。`, "error");
+    else if (accepted.length) setStatus(`已加入 ${accepted.length} 首本地曲目。`, "ready");
+    else if (!files.length) return;
+    else setStatus("沒有可加入的音訊檔案。", "error");
+  });
+  $("#audio-play").addEventListener("click", () => {
+    if (syncEnabled()) {
+      if (!videoElement.paused && !audioElement.paused) videoElement.pause();
+      else playVideo();
+    } else if (audioElement.paused) playMusic();
+    else audioElement.pause();
+  });
+  $("#audio-previous").addEventListener("click", () => {
+    if (audioElement.currentTime > 3) {
+      audioElement.currentTime = 0;
+      if (syncEnabled()) videoElement.currentTime = 0;
+      return;
+    }
+    loadTrack(activeTrack - 1, false);
+    if (syncEnabled()) {
+      if (videoElement.paused) playVideo();
+      else playSyncedAudio();
+    } else playMusic();
+  });
+  $("#audio-next").addEventListener("click", () => {
+    loadTrack(activeTrack + 1, false);
+    if (syncEnabled()) {
+      if (videoElement.paused) playVideo();
+      else playSyncedAudio();
+    } else playMusic();
+  });
+  $("#audio-loop").addEventListener("click", event => {
+    loopTrack = !loopTrack;
+    event.currentTarget.setAttribute("aria-pressed", String(loopTrack));
+    event.currentTarget.setAttribute("aria-label", `單曲循環${loopTrack ? "開啟" : "關閉"}`);
+    event.currentTarget.classList.toggle("active", loopTrack);
+  });
+  $("#audio-seek").addEventListener("input", event => {
+    if (Number.isFinite(audioElement.duration)) {
+      audioElement.currentTime = Number(event.target.value) / 1000 * audioElement.duration;
+      if (syncEnabled() && Number.isFinite(videoElement.duration)) videoElement.currentTime = Math.min(audioElement.currentTime, videoElement.duration);
+    }
+    updateAudioProgress();
+  });
+  audioElement.addEventListener("loadedmetadata", updateAudioProgress);
+  audioElement.addEventListener("timeupdate", updateAudioProgress);
+  audioElement.addEventListener("play", updateAudioButton);
+  audioElement.addEventListener("pause", updateAudioButton);
+  audioElement.addEventListener("ended", () => {
+    if ($("#sync-audio").checked && !videoElement.paused) { audioElement.currentTime = 0; audioElement.play().catch(() => {}); return; }
+    if (loopTrack) { audioElement.currentTime = 0; audioElement.play().catch(() => {}); }
+    else if (activeTrack >= 0 && activeTrack < tracks.length - 1) { loadTrack(activeTrack + 1); playMusic(); }
+    else setStatus("播放列表已播放完畢。", "ready");
+  });
+  audioElement.addEventListener("error", () => {
+    if (activeTrack >= 0) {
+      if ($("#sync-audio").checked) {
+        $("#sync-audio").checked = false;
+        videoElement.muted = false;
+      }
+      setStatus("無法解碼這首音訊。請換成瀏覽器支援的音訊格式後再試。", "error");
+    }
+  });
+
+  const setVideoTarget = () => {
+    if (videoUrl && videoElement.videoWidth) stage.setVideo(videoElement, $("#video-target").value);
+  };
+  const updateCaption = () => {
+    const caption = $("#media-caption");
+    const time = videoElement.currentTime;
+    const cue = videoUrl && cues.find(item => time >= item.from && time < item.to);
+    caption.textContent = cue?.caption || "";
+    caption.hidden = !cue;
+  };
+  $("#video-choose").addEventListener("click", () => $("#video-file").click());
+  $("#video-file").addEventListener("change", event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.size || (file.type && !file.type.startsWith("video/"))) {
+      setStatus("選擇的檔案不是可辨識的影片檔；目前已載入的影片仍保留。", "error");
+      return;
+    }
+    videoElement.pause();
+    stage.clearVideo();
+    videoElement.removeAttribute("src");
+    videoElement.load();
+    releaseUrl(videoUrl);
+    videoUrl = makeUrl(file);
+    videoElement.src = videoUrl;
+    videoElement.load();
+    updateSyncAvailability();
+    $("#video-name").textContent = file.name;
+    $("#video-state").textContent = "正在讀取影片資訊…";
+    $("#video-play").disabled = true;
+    updateVideoProgress();
+    updateClearButton();
+    setStatus("正在於本機準備舞台影片…");
+  });
+  videoElement.addEventListener("loadedmetadata", () => {
+    setVideoTarget();
+    updateVideoProgress();
+    $("#video-state").textContent = `${videoElement.videoWidth} × ${videoElement.videoHeight} · 已就緒`;
+  });
+  videoElement.addEventListener("loadeddata", setVideoTarget);
+  videoElement.addEventListener("canplay", () => {
+    $("#video-play").disabled = false;
+    setStatus("舞台影片已就緒，可以播放。", "ready");
+  });
+  videoElement.addEventListener("waiting", () => setStatus("影片正在緩衝…", "info"));
+  videoElement.addEventListener("timeupdate", () => {
+    updateVideoProgress();
+    updateCaption();
+    if ($("#sync-audio").checked && activeTrack >= 0 && !audioElement.paused && Number.isFinite(audioElement.duration) && audioElement.duration > 0) {
+      const expected = videoElement.currentTime % audioElement.duration;
+      if (Math.abs(audioElement.currentTime - expected) > .45) audioElement.currentTime = expected;
+    }
+  });
+  videoElement.addEventListener("seeked", updateCaption);
+  videoElement.addEventListener("play", () => {
+    $("#video-play").innerHTML = "Ⅱ <span>暫停影片</span>";
+    $("#video-play").setAttribute("aria-label", "暫停舞台影片");
+  });
+  videoElement.addEventListener("pause", () => {
+    $("#video-play").innerHTML = "▶ <span>播放影片</span>";
+    $("#video-play").setAttribute("aria-label", "播放舞台影片");
+    if ($("#sync-audio").checked) audioElement.pause();
+  });
+  videoElement.addEventListener("ended", () => {
+    if ($("#sync-audio").checked) audioElement.pause();
+    setStatus("舞台影片已播放完畢。", "ready");
+  });
+  videoElement.addEventListener("error", () => {
+    if (!videoUrl) return;
+    stage.clearVideo();
+    $("#media-caption").hidden = true;
+    $("#video-play").disabled = true;
+    $("#video-state").textContent = "無法播放此影片";
+    setStatus("瀏覽器無法解碼這部影片。請換成此瀏覽器支援的格式後再試。", "error");
+  });
+  $("#video-target").addEventListener("change", setVideoTarget);
+  $("#video-play").addEventListener("click", async () => {
+    if (!videoUrl) return;
+    if (!videoElement.paused) { videoElement.pause(); return; }
+    await playVideo();
+  });
+  $("#video-loop").addEventListener("click", event => {
+    loopVideo = !loopVideo;
+    videoElement.loop = loopVideo;
+    event.currentTarget.setAttribute("aria-pressed", String(loopVideo));
+    event.currentTarget.setAttribute("aria-label", `影片循環${loopVideo ? "開啟" : "關閉"}`);
+    event.currentTarget.classList.toggle("active", loopVideo);
+  });
+  $("#video-seek").addEventListener("input", event => {
+    if (Number.isFinite(videoElement.duration)) videoElement.currentTime = Number(event.target.value) / 1000 * videoElement.duration;
+    if ($("#sync-audio").checked && activeTrack >= 0 && Number.isFinite(audioElement.duration)) {
+      audioElement.currentTime = videoElement.currentTime % audioElement.duration;
+    }
+    updateVideoProgress();
+    updateCaption();
+  });
+  $("#sync-audio").addEventListener("change", async event => {
+    if (event.target.checked && (activeTrack < 0 || !videoUrl)) {
+      event.target.checked = false;
+      setStatus("先選擇一部本地影片和一首曲目，再開啟同步播放。", "error");
+      return;
+    }
+    videoElement.muted = event.target.checked;
+    if (event.target.checked && !videoElement.paused) await playSyncedAudio();
+    else audioElement.pause();
+  });
+
+  $("#caption-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const parsed = parseVtt(await file.text());
+      if (!parsed.length) throw new Error("empty");
+      cues = parsed;
+      $("#caption-name").textContent = file.name;
+      updateCaption();
+      updateClearButton();
+      setStatus(`字幕已載入：${file.name}`, "ready");
+    } catch {
+      cues = [];
+      $("#caption-name").textContent = "選填";
+      updateCaption();
+      updateClearButton();
+      setStatus("字幕檔無法讀取。請選擇包含有效時間軸的 WebVTT（.vtt）檔。", "error");
+    }
+  });
+
+  const bindVolume = (input, output, kind, fallbackElement = null) => {
+    const update = () => {
+      const value = Number(input.value);
+      output.value = `${Math.round(value * 100)}%`;
+      audio.setVolume(kind, value);
+      if (fallbackElement && !(kind === "music" ? musicConnected : videoConnected)) fallbackElement.volume = clamp(value);
+    };
+    input.addEventListener("input", update);
+    update();
+  };
+  bindVolume($("#music-volume"), $("#music-volume-value"), "music", audioElement);
+  bindVolume($("#ambience-volume"), $("#ambience-volume-value"), "ambience");
+  bindVolume($("#reverb-volume"), $("#reverb-volume-value"), "reverb");
+  bindVolume($("#stage-volume"), $("#stage-volume-value"), "stage", videoElement);
+  bindVolume($("#master-volume"), $("#master-volume-value"), "master");
+  const lightReactive = $("#light-reactive");
+  const lightResponse = $("#light-response");
+  const applyLightResponse = () => {
+    const value = lightReactive.checked ? Number(lightResponse.value) : 0;
+    lightResponse.disabled = !lightReactive.checked;
+    stage.setReactiveScale(value);
+    crowd.setReactiveScale(value);
+  };
+  lightReactive.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  lightReactive.addEventListener("change", applyLightResponse);
+  lightResponse.addEventListener("input", applyLightResponse);
+  applyLightResponse();
+
+  $("#media-clear").addEventListener("click", () => {
+    audioElement.pause();
+    videoElement.pause();
+    for (const track of tracks) releaseUrl(track.url);
+    tracks.length = 0;
+    activeTrack = -1;
+    audioElement.removeAttribute("src");
+    audioElement.load();
+    stage.clearVideo();
+    videoElement.removeAttribute("src");
+    videoElement.load();
+    releaseUrl(videoUrl);
+    videoUrl = null;
+    cues = [];
+    $("#audio-name").textContent = "尚未選擇曲目";
+    $("#audio-state").textContent = "選擇音訊檔案，建立播放清單";
+    $("#video-name").textContent = "尚未選擇影片";
+    $("#video-state").textContent = "支援狀況由目前瀏覽器與裝置決定";
+    $("#sync-audio").checked = false;
+    updateSyncAvailability();
+    videoElement.muted = false;
+    loopTrack = false;
+    loopVideo = false;
+    videoElement.loop = false;
+    $("#audio-loop").setAttribute("aria-pressed", "false");
+    $("#video-loop").setAttribute("aria-pressed", "false");
+    $("#audio-loop").classList.remove("active");
+    $("#video-loop").classList.remove("active");
+    $("#video-play").disabled = true;
+    $("#caption-name").textContent = "選填";
+    $("#media-caption").hidden = true;
+    $("#media-caption").textContent = "";
+    updateAudioProgress();
+    updateVideoProgress();
+    updateAudioButton();
+    renderTracks();
+    setStatus("已清除所有選取的媒體。檔案沒有上傳。", "ready");
+  });
+
+  window.addEventListener("pagehide", event => {
+    audioElement.pause();
+    videoElement.pause();
+    if (event.persisted) return;
+    stage.clearVideo();
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls.clear();
+  });
+
+  selectTab("audio");
+  renderTracks();
+  updateAudioButton();
+  updateVideoProgress();
+  setStatus("媒體只在你點擊播放後開始。", "info");
+}

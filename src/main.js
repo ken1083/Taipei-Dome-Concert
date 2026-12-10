@@ -1,0 +1,122 @@
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { buildDome } from "./world/dome.js";
+import { buildRoof } from "./world/roof.js";
+import { buildStage } from "./world/stage.js";
+import { buildCrowd } from "./world/crowd.js";
+import { buildStairs } from "./world/stairs.js";
+import { Walker } from "./controls/walker.js";
+import { ArenaAudio } from "./audio.js";
+import { setupMediaUI } from "./media.js";
+import { setupUI } from "./ui.js";
+import { PanoramaView } from "./panorama.js";
+import { STAGE_SHIFT } from "./world/layout.js";
+
+const canvas = document.querySelector("#scene");
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: "high-performance",
+  alpha: false
+});
+// Phones and tablets: pixel ratio 1 (a third of the pixels at DPR 1.7). Frame-time-based scaling was tried and
+// misfires on throttled tabs and 30 fps low-power modes, so the tier is fixed by device type.
+const PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, matchMedia("(pointer: coarse)").matches ? 1 : 1.7);
+renderer.setPixelRatio(PIXEL_RATIO);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+// Show lighting: the house is near-dark so stage, screens and light sticks carry the scene.
+scene.background = new THREE.Color("#030406");
+// Purple haze: the show photos read through stage smoke lit by the wash lights.
+scene.fog = new THREE.FogExp2("#15112a", .0024);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, .1, 600);
+camera.position.set(18, 1.72, 8);
+
+scene.add(new THREE.HemisphereLight("#6f6fc4", "#2a2018", .65));
+scene.add(new THREE.AmbientLight("#8a96b0", .05));
+const keyLight = new THREE.DirectionalLight("#9fb3d6", .14);
+keyLight.position.set(-28, 55, 36);
+keyLight.castShadow = false;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -95;
+keyLight.shadow.camera.right = 95;
+keyLight.shadow.camera.top = 90;
+keyLight.shadow.camera.bottom = -90;
+keyLight.shadow.bias = -.00018;
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight("#8ec7e4", .05);
+fillLight.position.set(40, 35, -30);
+scene.add(fillLight);
+
+const { walkables, colliders } = buildDome(scene);
+buildStairs(scene, walkables);
+const roof = buildRoof(scene);
+const climbables = [];
+const stageRoot = new THREE.Group();
+stageRoot.position.z = STAGE_SHIFT;
+scene.add(stageRoot);
+const stage = buildStage(stageRoot, walkables, climbables, roof.lattice);
+stageRoot.updateMatrixWorld(true);
+for (const collider of stage.colliders) {
+  collider.minZ += STAGE_SHIFT;
+  collider.maxZ += STAGE_SHIFT;
+}
+const { beams } = stage;
+colliders.push(...stage.colliders);
+const crowd = buildCrowd(scene);
+
+const walker = new Walker(camera, canvas, walkables, colliders, climbables);
+const panorama = new PanoramaView(renderer, scene);
+const audio = new ArenaAudio();
+setupMediaUI(walker, audio, stage, crowd);
+setupUI(walker, audio);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), .85, .55, .72);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const loading = document.querySelector("#loading");
+window.setTimeout(() => loading.classList.add("done"), 650);
+
+let previousTime = performance.now();
+let elapsed = 0;
+function frame() {
+  const now = performance.now();
+  const delta = Math.min((now - previousTime) / 1000, .05);
+  previousTime = now;
+  elapsed += delta;
+  walker.update(delta);
+  audio.updateListener(camera);
+  const levels = audio.getLevels(delta);
+  crowd.animate(elapsed, levels, camera);
+  stage.setEnergy(levels, elapsed);
+  beams.rotation.y = Math.sin(elapsed * .17) * .075;
+  if (walker.fixedCamera) panorama.render(camera, now);
+  else composer.render(delta);
+  requestAnimationFrame(frame);
+}
+frame();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(window.innerWidth, window.innerHeight);
+  panorama.setSize();
+});
+
+window.addEventListener("error", event => {
+  if (event.message) console.error("Scene error:", event.message);
+});

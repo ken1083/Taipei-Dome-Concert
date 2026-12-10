@@ -1,0 +1,3 @@
+# Local tool state and test logs
+.claude/
+.playwright-mcp/
