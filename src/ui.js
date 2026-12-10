@@ -68,7 +68,7 @@ export function setupUI(walker, audio) {
     }
   };
 
-  // Control settings, saved by the walker in localStorage.
+  // Control settings, kept in memory for this tab only.
   const bindSensitivity = (id, key) => {
     const input = document.querySelector(`#${id}`);
     const label = document.querySelector(`#${id}-value`);
@@ -141,6 +141,7 @@ export function setupUI(walker, audio) {
     }
   });
 
+  document.querySelector("#intro-media").addEventListener("click", () => document.querySelector("#media-toggle").click());
   document.querySelector("#enter").addEventListener("click", () => {
     intro.classList.add("hidden");
     hud.classList.add("visible");

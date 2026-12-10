@@ -305,9 +305,7 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     }
   };
   $("#audio-choose").addEventListener("click", () => $("#audio-files").click());
-  $("#audio-files").addEventListener("change", event => {
-    const files = [...event.target.files];
-    event.target.value = "";
+  const addAudioFiles = files => {
     const rejected = files.filter(file => file.size === 0 || (file.type && !file.type.startsWith("audio/")));
     const accepted = files.filter(file => file.size > 0 && (!file.type || file.type.startsWith("audio/")));
     for (const file of accepted) tracks.push({ name: file.name, url: makeUrl(file) });
@@ -317,6 +315,11 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     else if (accepted.length) setStatus(`已加入 ${accepted.length} 首本地曲目。`, "ready");
     else if (!files.length) return;
     else setStatus("沒有可加入的音訊檔案。", "error");
+  };
+  $("#audio-files").addEventListener("change", event => {
+    const files = [...event.target.files];
+    event.target.value = "";
+    addAudioFiles(files);
   });
   $("#audio-play").addEventListener("click", () => {
     if (syncEnabled()) {
@@ -388,10 +391,7 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     caption.hidden = !cue;
   };
   $("#video-choose").addEventListener("click", () => $("#video-file").click());
-  $("#video-file").addEventListener("change", event => {
-    const file = event.target.files[0];
-    event.target.value = "";
-    if (!file) return;
+  const setVideoFile = file => {
     if (!file.size || (file.type && !file.type.startsWith("video/"))) {
       setStatus("選擇的檔案不是可辨識的影片檔；目前已載入的影片仍保留。", "error");
       return;
@@ -411,6 +411,11 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     updateVideoProgress();
     updateClearButton();
     setStatus("正在於本機準備舞台影片…");
+  };
+  $("#video-file").addEventListener("change", event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file) setVideoFile(file);
   });
   videoElement.addEventListener("loadedmetadata", () => {
     setVideoTarget();
@@ -485,10 +490,7 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     else audioElement.pause();
   });
 
-  $("#caption-file").addEventListener("change", async event => {
-    const file = event.target.files[0];
-    event.target.value = "";
-    if (!file) return;
+  const loadCaptions = async file => {
     try {
       const parsed = parseVtt(await file.text());
       if (!parsed.length) throw new Error("empty");
@@ -504,6 +506,44 @@ export function setupMediaUI(walker, audio, stage, crowd) {
       updateClearButton();
       setStatus("字幕檔無法讀取。請選擇包含有效時間軸的 WebVTT（.vtt）檔。", "error");
     }
+  };
+  $("#caption-file").addEventListener("change", event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file) loadCaptions(file);
+  });
+
+  // Drop files anywhere on the page: audio joins the playlist, a video goes to the LED screens, .vtt becomes captions.
+  const isCaption = file => /\.vtt$/i.test(file.name) || file.type === "text/vtt";
+  const isVideo = file => file.type.startsWith("video/") || /\.(mp4|m4v|webm|mov|ogv)$/i.test(file.name);
+  const isAudio = file => file.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus)$/i.test(file.name);
+  let dragDepth = 0;
+  const hasFiles = event => [...(event.dataTransfer?.types || [])].includes("Files");
+  window.addEventListener("dragenter", event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth += 1;
+    document.body.classList.add("dropping");
+  });
+  window.addEventListener("dragover", event => { if (hasFiles(event)) event.preventDefault(); });
+  window.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) document.body.classList.remove("dropping");
+  });
+  window.addEventListener("drop", event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("dropping");
+    const files = [...event.dataTransfer.files];
+    const audioFiles = files.filter(file => isAudio(file) && !isVideo(file));
+    const videoFile = files.find(isVideo);
+    const captionFile = files.find(isCaption);
+    if (audioFiles.length) addAudioFiles(audioFiles);
+    if (videoFile) setVideoFile(videoFile);
+    if (captionFile) loadCaptions(captionFile);
+    if (!audioFiles.length && !videoFile && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .vtt 字幕。", "error");
+    else showNow();
   });
 
   const bindVolume = (input, output, kind, fallbackElement = null) => {
@@ -571,6 +611,57 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     updateAudioButton();
     renderTracks();
     setStatus("已清除所有選取的媒體。檔案沒有上傳。", "ready");
+    showNow();
+  });
+
+  // Now-playing chip (top centre, small) and shared transport used by the chip, keys and the OS media controls.
+  const nowChip = $("#now-playing");
+  const nowTitle = $("#now-title");
+  const nowPlay = $("#now-play");
+  const playing = () => !audioElement.paused || !videoElement.paused;
+  const togglePlay = () => {
+    if (playing()) {
+      audioElement.pause();
+      videoElement.pause();
+    } else if (activeTrack >= 0 && !syncEnabled()) playMusic();
+    else if (videoUrl) playVideo();
+  };
+  const nextTrack = direction => {
+    if (activeTrack < 0) return;
+    $(direction > 0 ? "#audio-next" : "#audio-previous").click();
+  };
+  const showNow = () => {
+    const title = !videoElement.paused || (activeTrack < 0 && videoUrl) ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
+    nowChip.hidden = !title;
+    nowTitle.textContent = title;
+    nowPlay.textContent = playing() ? "Ⅱ" : "▶";
+    document.body.classList.toggle("media-playing", playing());
+    nowPlay.setAttribute("aria-label", playing() ? "暫停" : "播放");
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.playbackState = playing() ? "playing" : title ? "paused" : "none";
+      navigator.mediaSession.metadata = title && window.MediaMetadata ? new MediaMetadata({ title, artist: "大巨蛋場館播放" }) : null;
+    }
+  };
+  nowPlay.addEventListener("click", togglePlay);
+  $("#now-open").addEventListener("click", () => setPanelOpen(true));
+  for (const element of [audioElement, videoElement]) {
+    for (const type of ["play", "pause", "emptied", "loadedmetadata"]) element.addEventListener(type, showNow);
+  }
+  if ("mediaSession" in navigator) {
+    const handlers = { play: () => { if (!playing()) togglePlay(); }, pause: () => { if (playing()) togglePlay(); }, previoustrack: () => nextTrack(-1), nexttrack: () => nextTrack(1) };
+    for (const [action, handler] of Object.entries(handlers)) {
+      try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* action not supported */ }
+    }
+  }
+  // P play/pause, [ and ] previous/next (Space is jump, so it stays free for the walker).
+  document.addEventListener("keydown", event => {
+    if (layer.classList.contains("open") || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
+    if (event.code === "KeyP") togglePlay();
+    else if (event.code === "BracketLeft") nextTrack(-1);
+    else if (event.code === "BracketRight") nextTrack(1);
+    else return;
+    event.preventDefault();
   });
 
   window.addEventListener("pagehide", event => {

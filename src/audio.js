@@ -2,6 +2,13 @@ import * as THREE from "three";
 
 const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
 
+// Concert PA: left/right main hangs beside the stage and a pair of delay towers mid-field, time-aligned to the
+// mains (distance / speed of sound + 10 ms so the mains still read as the source - Haas effect).
+const SPEED_OF_SOUND = 343;
+const MAINS = [[-20, 16, -46], [20, 16, -46]];
+const TOWERS = [[-18, 12, 2], [18, 12, 2]];
+const TOWER_DELAY = Math.hypot(TOWERS[0][0] - MAINS[0][0], TOWERS[0][1] - MAINS[0][1], TOWERS[0][2] - MAINS[0][2]) / SPEED_OF_SOUND + .01;
+
 export class ArenaAudio {
   constructor() {
     this.context = null;
@@ -15,6 +22,7 @@ export class ArenaAudio {
     this.channels = [];
     this.energy = 0;
     this.forward = new THREE.Vector3();
+    this.reverbPlace = 1; // wetter high up in the bowl, drier on the floor near the PA
   }
 
   async toggle() {
@@ -47,16 +55,20 @@ export class ArenaAudio {
     this.ambienceGain.gain.value = 0;
     this.ambienceGain.connect(this.master);
 
-    const impulse = context.createBuffer(2, Math.floor(context.sampleRate * 1.8), context.sampleRate);
+    // Large dome: ~2.6 s tail, independent noise per ear for width, 45 ms pre-delay before the first reflections.
+    const impulse = context.createBuffer(2, Math.floor(context.sampleRate * 2.6), context.sampleRate);
     for (let channelIndex = 0; channelIndex < impulse.numberOfChannels; channelIndex += 1) {
       const channel = impulse.getChannelData(channelIndex);
       for (let i = 0; i < channel.length; i += 1) {
-        const fade = (1 - i / channel.length) ** 2.8;
+        const fade = (1 - i / channel.length) ** 3.2;
         channel[i] = (Math.random() * 2 - 1) * fade;
       }
     }
     this.reverb = context.createConvolver();
     this.reverb.buffer = impulse;
+    this.reverbInput = context.createDelay(.2);
+    this.reverbInput.delayTime.value = .045;
+    this.reverbInput.connect(this.reverb);
     this.reverbGain = context.createGain();
     this.reverbGain.gain.value = this.volumes.reverb;
     this.reverb.connect(this.reverbGain).connect(this.master);
@@ -112,26 +124,59 @@ export class ArenaAudio {
       const source = context.createMediaElementSource(element);
       const gain = context.createGain();
       gain.gain.value = this.volumes[kind] ?? this.volumes.music;
-      const panner = context.createPanner();
-      panner.panningModel = "HRTF";
-      panner.distanceModel = "inverse";
-      panner.refDistance = 10;
-      panner.maxDistance = 180;
-      panner.rolloffFactor = .72;
-      if (panner.positionX) {
-        panner.positionX.value = 0;
-        panner.positionY.value = kind === "stage" ? 18 : 5;
-        panner.positionZ.value = kind === "stage" ? -58 : -49;
-      } else {
-        panner.setPosition(0, kind === "stage" ? 18 : 5, kind === "stage" ? -58 : -49);
-      }
+      // Force stereo so a mono file still feeds both sides of the PA.
+      gain.channelCount = 2;
+      gain.channelCountMode = "explicit";
+      gain.channelInterpretation = "speakers";
+      const split = context.createChannelSplitter(2);
+      const bus = context.createGain();
+      source.connect(gain).connect(split);
+      const speakers = [];
+      const addSpeaker = ([x, y, z], side, delay, level) => {
+        const panner = context.createPanner();
+        panner.panningModel = "HRTF";
+        panner.distanceModel = "inverse";
+        panner.refDistance = delay ? 6 : 12;
+        panner.maxDistance = 220;
+        panner.rolloffFactor = delay ? 1.1 : .8;
+        if (panner.positionX) {
+          panner.positionX.value = x;
+          panner.positionY.value = y;
+          panner.positionZ.value = z;
+        } else {
+          panner.setPosition(x, y, z);
+        }
+        // Air absorption: highs fall off with distance (updated per frame in updateListener).
+        const air = context.createBiquadFilter();
+        air.type = "lowpass";
+        air.frequency.value = 18000;
+        const trim = context.createGain();
+        trim.gain.value = level;
+        if (delay) {
+          const line = context.createDelay(1);
+          line.delayTime.value = delay;
+          trim.connect(line);
+          line.connect(panner);
+        } else {
+          trim.connect(panner);
+        }
+        panner.connect(air).connect(bus);
+        split.connect(trim, side);
+        speakers.push({ position: new THREE.Vector3(x, y, z), air });
+      };
+      MAINS.forEach((position, side) => addSpeaker(position, side, 0, 1));
+      TOWERS.forEach((position, side) => addSpeaker(position, side, TOWER_DELAY, .55));
+      bus.connect(this.master);
+      // Reverb hears the PA as a whole (diffuse field), so it is fed before spatialisation.
+      gain.connect(this.reverbInput);
+      // Light-show levels are measured before distance so the show does not dim in the upper tier.
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = .55;
-      const channel = { element, kind, source, gain, panner, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
-      source.connect(gain).connect(panner);
-      panner.connect(analyser).connect(this.master);
-      panner.connect(this.reverb);
+      const sink = context.createGain();
+      sink.gain.value = 0;
+      gain.connect(analyser).connect(sink).connect(this.master);
+      const channel = { element, kind, source, gain, speakers, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
       this.mediaNodes.set(element, channel);
       this.channels.push(channel);
       return channel;
@@ -146,16 +191,31 @@ export class ArenaAudio {
       this.master.gain.setTargetAtTime(this.volumes.master, this.context.currentTime, .06);
     }
     if (kind === "ambience") this.updateAmbience();
-    if (kind === "reverb" && this.reverbGain && this.context) {
-      this.reverbGain.gain.setTargetAtTime(this.volumes.reverb, this.context.currentTime, .08);
-    }
+    if (kind === "reverb") this.applyReverb();
     for (const channel of this.channels) {
       if (channel.kind === kind && this.context) channel.gain.gain.setTargetAtTime(this.volumes[kind], this.context.currentTime, .06);
     }
   }
 
+  applyReverb() {
+    if (this.reverbGain && this.context) this.reverbGain.gain.setTargetAtTime(this.volumes.reverb * this.reverbPlace, this.context.currentTime, .3);
+  }
+
   updateListener(camera) {
     if (!this.context) return;
+    const time = this.context.currentTime;
+    for (const channel of this.channels) {
+      for (const { position, air } of channel.speakers) {
+        // ~18 kHz up close, ~6 kHz at 100 m: a rough air-absorption curve.
+        air.frequency.setTargetAtTime(18000 / (1 + camera.position.distanceTo(position) / 50), time, .1);
+      }
+    }
+    // 0.7 on the floor, up to 1.6 at the top of the upper tier (25 m and above).
+    const place = .7 + .9 * Math.min(1, Math.max(0, camera.position.y / 25));
+    if (Math.abs(place - this.reverbPlace) > .02) {
+      this.reverbPlace = place;
+      this.applyReverb();
+    }
     const listener = this.context.listener;
     const set = (param, value) => { if (param) param.value = value; };
     set(listener.positionX, camera.position.x);

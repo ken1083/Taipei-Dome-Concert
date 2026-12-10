@@ -415,14 +415,16 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       texture.colorSpace = THREE.SRGBColorSpace;
       const videoAspect = video.videoWidth / video.videoHeight;
       const screenAspect = mesh.userData.aspect;
-      if (videoAspect > screenAspect) {
-        texture.repeat.x = screenAspect / videoAspect;
-        texture.offset.x = (1 - texture.repeat.x) / 2;
-      } else {
-        texture.repeat.y = videoAspect / screenAspect;
-        texture.offset.y = (1 - texture.repeat.y) / 2;
-      }
+      // Letterbox: show the whole picture, black bars where the aspect ratios differ (no crop, no stretch).
+      const letterbox = videoAspect > screenAspect ? new THREE.Vector2(1, videoAspect / screenAspect) : new THREE.Vector2(screenAspect / videoAspect, 1);
       const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side: THREE.DoubleSide });
+      material.onBeforeCompile = shader => {
+        shader.uniforms.uLetterbox = { value: letterbox };
+        shader.fragmentShader = "uniform vec2 uLetterbox;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
+          vec2 boxUv = (vMapUv - .5) * uLetterbox + .5;
+          bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
+          diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texture2D(map, boxUv);`);
+      };
       mesh.material = material;
       activeVideoMaterials.push({ screenMesh: mesh, originalMaterial, material, texture });
     }

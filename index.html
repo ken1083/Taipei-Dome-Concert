@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#080b10">
-    <title>大巨蛋 · 五月天現場漫遊</title>
+    <title>大巨蛋 · 場館影音播放器</title>
     <link rel="icon" href="data:,">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="src/styles.css">
@@ -25,9 +25,9 @@
       <header class="topbar">
         <a class="brand" href="#" aria-label="返回開場">
           <span class="brand-mark">D</span>
-          <span><strong>TAIPEI DOME</strong><small>台北大巨蛋 · 五月天現場</small></span>
+          <span><strong>TAIPEI DOME</strong><small>台北大巨蛋 · 場館影音播放器</small></span>
         </a>
-        <div class="status"><i></i> LIVE EXPERIENCE <span>·</span> 2026 TOUR</div>
+        <div class="status"><i></i> VENUE PLAYER <span>·</span> LOCAL FILES ONLY</div>
         <div class="topbar-actions">
           <button id="media-toggle" class="icon-button media-toggle" type="button" aria-label="打開演出媒體播放器（M）" aria-controls="media-layer" aria-expanded="false"><span aria-hidden="true">♫</span><span>媒體</span><kbd>M</kbd></button>
           <button id="help-toggle" class="icon-button help-toggle" type="button" aria-label="打開操作指南（H）" aria-controls="help-layer" aria-expanded="false"><b aria-hidden="true">?</b><span>操作指南</span><kbd>H</kbd></button>
@@ -35,11 +35,14 @@
         </div>
       </header>
       <section class="intro" id="intro">
-        <p class="eyebrow">TAIPEI DOME · WALK INSIDE</p>
-        <h1>今晚，<br>走進大巨蛋。</h1>
-        <p class="intro-copy">從場地中央抬頭，看見穹頂與滿場燈海。</p>
-        <button id="enter" class="primary-button" type="button">進入演唱會 <span>↗</span></button>
-        <p class="intro-hint">桌機體驗最佳 · 支持 Xbox / PlayStation 手柄</p>
+        <p class="eyebrow">TAIPEI DOME · VENUE PLAYER</p>
+        <h1>把你的音樂，<br>放進大巨蛋。</h1>
+        <p class="intro-copy">播放本機的音樂和影片：聲音從場館音響傳來，影片投上舞台大螢幕。<br>檔案只在這個分頁播放，不上傳、不保存。</p>
+        <div class="intro-actions">
+          <button id="enter" class="primary-button" type="button">進入場館 <span>↗</span></button>
+          <button id="intro-media" class="secondary-button" type="button">選擇音樂或影片</button>
+        </div>
+        <p class="intro-hint">也可以直接把檔案拖進畫面 · 支援鍵盤、觸控、Xbox / PlayStation 手柄</p>
       </section>
       <aside class="hud" id="hud" aria-label="漫遊控制">
         <button id="hud-toggle" class="hud-chip" type="button" aria-expanded="false" aria-controls="hud-drawer">
@@ -90,6 +93,7 @@
               <div class="binding-row"><div class="binding-info"><strong>跳躍</strong><small>約 1 m 高，可跳上低台</small></div><div class="key-stack"><kbd class="key-wide">Space</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>攀爬</strong><small>靠近指定桁架後按住</small></div><div class="key-stack"><kbd>E</kbd><span class="key-or">＋</span><kbd>W</kbd><span class="key-or">/</span><kbd>S</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>固定機位</strong><small>切換 180° 全景觀賞</small></div><div class="key-stack"><kbd>V</kbd></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>媒體</strong><small>開播放台 / 播放暫停 / 上一首、下一首；鍵盤媒體鍵也可用</small></div><div class="key-stack"><kbd>M</kbd><span class="key-or">·</span><kbd>P</kbd><span class="key-or">·</span><kbd>[</kbd><kbd>]</kbd></div></div>
             </div>
             <p class="guide-tip"><span class="tip-mark">i</span><span>攀爬只在舞台兩側指定桁架有效；按住 E 後用 W / S 調整高度，按 Space 可跳離。</span></p>
             <p class="guide-tip"><span class="tip-mark">i</span><span>固定機位時不能走動或轉頭；使用左側四個觀賞點切換位置。按 V 或再次點擊固定機位可返回漫遊。</span></p>
@@ -123,7 +127,7 @@
               <label class="binding-row setting-row"><span class="binding-info"><strong>手柄靈敏度</strong><small id="pad-sensitivity-value">1.0×</small></span><input id="pad-sensitivity" type="range" min="0.3" max="3" step="0.1" value="1"></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>反轉上下視角</strong><small>滑鼠與右搖桿</small></span><input id="invert-y" type="checkbox"></label>
             </div>
-            <p class="guide-tip"><span class="tip-mark">i</span><span>設定會保存在這個瀏覽器，下次開啟沿用。</span></p>
+            <p class="guide-tip"><span class="tip-mark">i</span><span>設定只在這個分頁有效，不會保存；重新整理後恢復預設。</span></p>
           </section>
           <section class="guide-bottom" aria-labelledby="guide-destinations">
             <div class="section-heading"><div><p class="eyebrow">EXPLORE</p><h3 id="guide-destinations">快速前往</h3></div><span>選擇一處開始</span></div>
@@ -189,6 +193,11 @@
       <video id="local-video-source" class="media-source" playsinline preload="metadata"></video>
       <div class="media-caption" id="media-caption" role="region" aria-label="影片字幕" aria-live="polite" hidden></div>
       <div class="crosshair" id="crosshair" aria-hidden="true"><i></i></div>
+      <div class="now-playing-chip" id="now-playing" hidden>
+        <button id="now-play" class="now-play" type="button" aria-label="播放">▶</button>
+        <button id="now-open" class="now-open" type="button" aria-label="打開媒體播放台"><span class="now-eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="now-title"></span></button>
+      </div>
+      <div class="drop-hint" aria-hidden="true"><div><strong>放開以加入</strong><small>音訊加入播放清單 · 影片投上大螢幕 · .vtt 作為字幕<br>檔案只在本機播放，不上傳、不保存</small></div></div>
       <div class="touch-ui" id="touch-ui" aria-label="觸控操作">
         <div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="touch-stick-knob"></div></div>
         <div class="touch-actions">

@@ -44,15 +44,8 @@ const MOVE = {
 // Standard Gamepad mapping (Xbox / PlayStation layout).
 const PAD = { jump: 0, crouch: 1, climb: 2, fixedCamera: 3, previous: 4, next: 5, sprint: 10 };
 
-const SETTINGS_KEY = "dome-controls";
+// Settings live for this tab only: the site stores nothing in the browser.
 export const DEFAULT_SETTINGS = { mouseSensitivity: 1, padSensitivity: 1, invertY: false };
-function loadSettings() {
-  try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
 
 function axisValue(value) {
   const deadZone = .16;
@@ -94,7 +87,7 @@ export class Walker {
     this.velocityX = 0;
     this.velocityZ = 0;
     this.viewFeetY = this.feetY;
-    this.settings = loadSettings();
+    this.settings = { ...DEFAULT_SETTINGS };
     this.padPrevious = [];
     this.climbing = null;
     this.bobPhase = 0;
@@ -222,7 +215,6 @@ export class Walker {
 
   setSettings(changes) {
     this.settings = { ...this.settings, ...changes };
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* private mode */ }
   }
 
   applyCamera() {

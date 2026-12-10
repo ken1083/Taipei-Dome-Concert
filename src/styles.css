@@ -42,10 +42,33 @@ button:focus-visible, a:focus-visible { outline: 2px solid #f1cf82; outline-offs
 .intro.hidden { opacity: 0; pointer-events: none; transform: translate(-18px, -40%); }
 .eyebrow { color: var(--gold); font: 10px "DM Mono", monospace; letter-spacing: .22em; }
 .intro h1 { margin: 19px 0 12px; font-size: clamp(44px, 6.2vw, 76px); line-height: 1.17; letter-spacing: -.055em; font-weight: 600; text-shadow: 0 5px 30px rgba(0,0,0,.45); }
-.intro-copy { margin: 0; color: #dad8d2; font-size: 14px; letter-spacing: .06em; }
+.intro-copy { max-width: 30em; margin: 0; color: #dad8d2; font-size: 14px; letter-spacing: .06em; }
 .primary-button { margin-top: 31px; padding: 14px 21px; color: #101116; border: 0; background: #e2bf78; font-weight: 700; font-size: 13px; letter-spacing: .08em; box-shadow: 0 9px 30px rgba(218,174,88,.22); transition: background .2s, transform .2s; }
 .primary-button:hover { background: #f2d58e; transform: translateY(-2px); }
 .primary-button span { margin-left: 18px; font-size: 17px; }
+.intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 31px; }
+.intro-actions .primary-button { margin-top: 0; }
+.secondary-button { padding: 13px 18px; border: 1px solid rgba(223,183,102,.55); background: rgba(8,11,15,.45); color: #f2e4c2; font-size: 13px; letter-spacing: .06em; backdrop-filter: blur(10px); transition: background .2s, border-color .2s; }
+.secondary-button:hover { border-color: var(--gold); background: rgba(223,183,102,.14); }
+/* Now playing: a small chip at the top centre, clear of the crosshair and the thumbs. */
+.now-playing-chip { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 18px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; max-width: min(360px, calc(100vw - 260px)); border: 1px solid rgba(223,183,102,.35); background: rgba(8,11,15,.62); backdrop-filter: blur(12px); }
+.now-playing-chip[hidden] { display: none; }
+.now-play, .now-open { min-height: 38px; border: 0; background: none; color: #f2e4c2; }
+.now-play { width: 38px; border-right: 1px solid var(--line); color: var(--gold); }
+.now-open { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 13px 0 10px; font-size: 11px; }
+.now-open #now-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.now-eq { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+.now-eq i { width: 2px; height: 4px; background: var(--gold); }
+.media-playing .now-eq i { animation: eq .9s ease-in-out infinite alternate; }
+.media-playing .now-eq i:nth-child(2) { animation-delay: -.3s; }
+.media-playing .now-eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq { to { height: 11px; } }
+@media (pointer: coarse) { .playing .now-playing-chip { top: calc(env(safe-area-inset-top) + 62px); max-width: calc(100vw - 32px); } .playing .notice { top: calc(env(safe-area-inset-top) + 112px); } }
+.drop-hint { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 24px; background: rgba(4,6,9,.7); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.drop-hint > div { display: grid; gap: 10px; padding: 32px 40px; border: 1.5px dashed rgba(223,183,102,.7); text-align: center; color: #f2e4c2; }
+.drop-hint strong { font-size: 20px; }
+.drop-hint small { color: #b9b5aa; font-size: 12px; line-height: 1.7; }
+.dropping .drop-hint { opacity: 1; }
 .intro-hint { margin-top: 14px; color: #a9aaa8; font-size: 10px; letter-spacing: .06em; }
 /* Location chip with a drawer (view list, fixed camera, guide, exit), collapsed during play. */
 .hud { position: absolute; z-index: 3; top: 96px; left: 30px; width: 236px; opacity: 0; transform: translateX(-8px); pointer-events: none; transition: opacity .35s, transform .35s; }
@@ -256,6 +279,7 @@ kbd { min-width: 17px; height: 17px; display: inline-grid; place-items: center; 
 .notice { position: absolute; z-index: 5; left: 50%; bottom: 65px; transform: translate(-50%, 8px); padding: 10px 14px; border: 1px solid var(--line); background: rgba(8,11,15,.82); color: #e5e2da; font-size: 11px; opacity: 0; pointer-events: none; transition: .25s; }
 .notice.show { opacity: 1; transform: translate(-50%, 0); }
 .playing .footer { opacity: 0; }
+.playing .status { visibility: hidden; } /* the now-playing chip takes the top centre */
 
 /* Touch controls (phones, tablets): floating stick on the left, action cluster bottom right. */
 .touch-ui { display: none; }
