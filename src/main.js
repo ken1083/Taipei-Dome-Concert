@@ -59,7 +59,9 @@ function fitFov() {
 fitFov();
 camera.position.set(18, 1.72, 8);
 
-scene.add(new THREE.HemisphereLight("#6f6fc4", "#2a2018", .65));
+// House lights: dim while a song plays, come back up between songs.
+const houseLight = new THREE.HemisphereLight("#6f6fc4", "#2a2018", .65);
+scene.add(houseLight);
 scene.add(new THREE.AmbientLight("#8a96b0", .05));
 const keyLight = new THREE.DirectionalLight("#9fb3d6", .14);
 keyLight.position.set(-28, 55, 36);
@@ -120,6 +122,7 @@ function frame() {
   const levels = audio.getLevels(delta);
   crowd.animate(elapsed, levels, camera);
   stage.setEnergy(levels, elapsed);
+  houseLight.intensity = .65 - .25 * stage.showLevel();
   stage.drawNowPlaying(audio.spectrum(), elapsed);
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
   if (walker.fixedCamera) panorama.render(camera, now);

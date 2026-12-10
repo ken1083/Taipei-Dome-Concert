@@ -804,11 +804,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const updateTheme = () => {
     const name = themeSelect.value;
     customFields.hidden = name !== "custom";
-    applyTheme(name === "custom" ? customTheme($("#theme-title").value, $("#theme-subtitle").value) : THEMES[name]);
+    applyTheme(name === "custom" ? customTheme($("#theme-title").value, $("#theme-subtitle").value, $("#theme-color").value) : THEMES[name]);
   };
   themeSelect.addEventListener("change", updateTheme);
   let themeTimer = 0;
-  for (const input of [$("#theme-title"), $("#theme-subtitle")]) {
+  for (const input of [$("#theme-title"), $("#theme-subtitle"), $("#theme-color")]) {
     input.addEventListener("input", () => {
       window.clearTimeout(themeTimer);
       themeTimer = window.setTimeout(updateTheme, 250);

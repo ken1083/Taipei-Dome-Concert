@@ -133,6 +133,7 @@ kbd { min-width: 17px; height: 17px; display: inline-grid; place-items: center; 
 .theme-custom[hidden] { display: none; }
 .theme-custom label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 10px; color: #aaa9a3; font-size: 11px; }
 .theme-custom input { min-width: 0; padding: 8px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); color: #f2f0e9; font: inherit; font-size: 13px; }
+.theme-custom input[type="color"] { width: 56px; height: 34px; padding: 2px; cursor: pointer; }
 .theme-custom input:focus { outline: 1px solid var(--gold); }
 .setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #dfb766; }
 .binding-list { display: grid; gap: 1px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.07); }

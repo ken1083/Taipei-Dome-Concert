@@ -277,8 +277,11 @@ export class ArenaAudio {
   // Per-frame band levels (0..1) plus a kick-drum beat flag for the light show.
   getLevels(delta = 1 / 60) {
     const bins = { low: 0, mid: 0, high: 0, all: 0 };
+    let flux = 0;
+    let playing = false;
     for (const channel of this.channels) {
       if (channel.element.paused || channel.element.ended || channel.element.muted) continue;
+      playing = true;
       channel.analyser.getByteFrequencyData(channel.data);
       const hz = this.context.sampleRate / 2 / channel.data.length;
       const band = (from, to) => {
@@ -292,22 +295,50 @@ export class ArenaAudio {
       bins.mid = Math.max(bins.mid, band(180, 2000));
       bins.high = Math.max(bins.high, band(2000, 9000));
       bins.all = Math.max(bins.all, band(90, 12000));
+      // Spectral flux below 1.5 kHz (kick and snare body; hi-hats would otherwise win and light the off-beat):
+      // how much the already dB-scaled spectrum rose since last frame, with the kick range counting triple.
+      const top = Math.floor(1500 / hz);
+      channel.previous ??= new Uint8Array(channel.data.length);
+      let rise = 0;
+      for (let i = 1; i < top; i += 1) {
+        const up = channel.data[i] - channel.previous[i];
+        if (up > 0) rise += up * (i * hz < 200 ? 3 : 1);
+      }
+      channel.previous.set(channel.data);
+      flux = Math.max(flux, rise / top / 255);
       this.levelTrack(channel, delta);
     }
     this.energy += (bins.all - this.energy) * (bins.all > this.energy ? .32 : .08);
-    const lowAverage = this.lowAverage ?? bins.low;
-    this.lowAverage = lowAverage + (bins.low - lowAverage) * Math.min(1, delta * 1.6);
     this.sinceBeat = (this.sinceBeat ?? 1) + delta;
-    // shortcut: energy-jump kick detector, not real onset/tempo tracking; swap for spectral flux if beats misfire.
+    // Onset when the flux beats its own recent average by 1.5 standard deviations (about the last second).
+    const history = this.fluxHistory ??= [];
+    const mean = history.reduce((sum, value) => sum + value, 0) / (history.length || 1);
+    const spread = Math.sqrt(history.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (history.length || 1));
     // Min gap .34s keeps flashes under 3 per second (photosensitivity guideline).
-    const beat = bins.low > .3 && bins.low > lowAverage * 1.18 + .03 && this.sinceBeat > .34;
-    if (beat) this.sinceBeat = 0;
+    // shortcut: the gap can lock onto a strong off-beat (bass on the "and") above ~130 BPM; add tempo tracking if seen.
+    const beat = playing && history.length > 20 && flux > mean + spread * 1.5 && flux > .012 && this.sinceBeat > .34;
+    history.push(flux);
+    if (history.length > 60) history.shift();
+    if (beat) {
+      this.sinceBeat = 0;
+      (this.beatTimes ??= []).push(this.context.currentTime);
+    }
+    // Mood 0 (calm) .. 1 (intense) from beat density over 8 s and brightness (high band). Loudness is not used,
+    // because volume balance already evens it out.
+    // shortcut: heuristic mood, not genre/tempo analysis; tune the weights if ballads read as intense.
+    const now = this.context?.currentTime ?? 0;
+    this.beatTimes = (this.beatTimes || []).filter(at => now - at < 8);
+    this.brightness = (this.brightness ?? 0) + (bins.high - (this.brightness ?? 0)) * Math.min(1, delta / 3);
+    const target = playing ? Math.min(1, this.beatTimes.length / 8 / 2.2 * .6 + this.brightness * 2.5 * .4) : this.mood ?? 0;
+    this.mood = (this.mood ?? 0) + (target - (this.mood ?? 0)) * Math.min(1, delta / 4);
     return {
       energy: Math.min(1, this.energy * 2.3),
       low: bins.low,
       mid: Math.min(1, bins.mid * 1.4),
       high: Math.min(1, bins.high * 2.2),
-      beat
+      beat,
+      mood: this.mood,
+      playing
     };
   }
 }

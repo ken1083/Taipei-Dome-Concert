@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { materials, makeCanvasTexture } from "./materials.js";
-import { themed, fitFont } from "./theme.js";
+import { themed, fitFont, onThemeChange } from "./theme.js";
 import { makeBox } from "./helpers.js";
 import { boxCollider } from "./colliders.js";
 
@@ -496,54 +496,78 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   };
 
   let reactiveScale = .55;
-  const palettes = [
-    ["#65d9ff", "#4f7dff", "#b06bff"],
-    ["#ffb347", "#ff6a3d", "#ffd98a"],
-    ["#ff4fa3", "#9b5cff", "#56e0ff"],
-    ["#5dffb4", "#3ac8ff", "#f4ff7a"],
-    ["#ffffff", "#f4ca7b", "#9fd8ff"]
-  ];
+  // Palettes by mood: warm and soft for ballads, saturated for big songs. A custom theme colour replaces them.
+  const CALM = [["#ffb347", "#ff8a5c", "#ffd98a"], ["#f4ca7b", "#ff9e7a", "#ffe6b0"], ["#ffffff", "#f4ca7b", "#9fd8ff"]];
+  const BRIGHT = [["#65d9ff", "#4f7dff", "#b06bff"], ["#ff4fa3", "#9b5cff", "#56e0ff"], ["#5dffb4", "#3ac8ff", "#f4ff7a"], ["#ff3d5a", "#ffb347", "#ffffff"]];
+  let themePalette = null;
+  onThemeChange(theme => {
+    if (!theme.color) { themePalette = null; return; }
+    const base = new THREE.Color(theme.color);
+    const hsl = {};
+    base.getHSL(hsl);
+    const shade = (h, l) => `#${new THREE.Color().setHSL((hsl.h + h + 1) % 1, Math.max(.5, hsl.s), l).getHexString()}`;
+    themePalette = [[theme.color, shade(.08, .62), shade(-.08, .45)], [shade(0, .7), theme.color, shade(.5, .55)]];
+  });
   const showColor = new THREE.Color();
-  let paletteIndex = 0;
+  let palette = CALM[0];
   let pulse = 0;
   let swing = 0;
-  const setEnergy = ({ energy = 0, low = 0, high = 0, beat = false } = {}, time) => {
+  let phase = 0;
+  let lastTime = 0;
+  let show = 0;     // 0 idle (house look) .. 1 a song is playing; fades in over ~1.5 s, out over ~3 s
+  let strobe = 0;
+  const pickPalette = mood => {
+    const pool = themePalette || (mood < .35 ? CALM : mood > .65 ? BRIGHT : [...CALM, ...BRIGHT]);
+    palette = pool[Math.floor(Math.random() * pool.length)];
+  };
+  const setEnergy = ({ energy = 0, low = 0, high = 0, beat = false, mood = 0, playing = false } = {}, time) => {
+    const delta = Math.min(.1, Math.max(0, time - lastTime));
+    lastTime = time;
     const r = reactiveScale;
-    const level = THREE.MathUtils.clamp(energy * r, 0, 1);
-    const live = r > 0 && energy > .02;
+    show += ((playing && r > 0 ? 1 : 0) - show) * Math.min(1, delta * (playing ? 1.4 : .7));
+    const level = THREE.MathUtils.clamp(energy * r, 0, 1) * show;
+    const live = show > .05;
     if (beat && r > 0) {
       pulse = 1;
-      swing += .6 + low;
-      if (Math.random() < .35) paletteIndex = (paletteIndex + 1) % palettes.length;
+      swing += .4 + low * (.5 + mood);
+      // Calm songs change colour now and then, intense songs on most beats.
+      if (Math.random() < .08 + mood * .5) pickPalette(mood);
+      // Strobe hit on strong beats in intense songs (beats are already at least .34 s apart: under 3 per second).
+      if (mood > .7 && low > .45) strobe = 1;
     }
-    pulse = Math.max(0, pulse - .045);
-    const kick = pulse * r;
-    const palette = palettes[paletteIndex];
+    pulse = Math.max(0, pulse - delta * 2.7);
+    strobe = Math.max(0, strobe - delta * 9);
+    const kick = pulse * r * show;
+    const flashWhite = strobe * r * show;
+    // Accumulated phase so the sway speed can follow the mood without jumping.
+    phase += delta * (.35 + mood * .9 + level * .6);
     beams.children.forEach((beam, index) => {
       const side = index % 2 ? 1 : -1;
       const sway = .08 + level * .3;
-      beam.rotation.z = beam.userData.baseZ + side * sway * Math.sin(time * (.5 + level) + index * .7 + swing);
-      beam.rotation.x = beam.userData.baseX + .15 * Math.sin(time * .6 + index * .4 + swing * .5) * (.3 + level);
+      beam.rotation.z = beam.userData.baseZ + side * sway * Math.sin(phase + index * .7 + swing);
+      beam.rotation.x = beam.userData.baseX + .15 * Math.sin(phase * .7 + index * .4 + swing * .5) * (.3 + level);
       if (live) beam.material.color.lerp(showColor.set(palette[index % palette.length]), .08);
       beam.material.opacity = .045 + .02 * Math.sin(time * 1.25 + index * .9) + level * .1 + kick * .08;
     });
+    // Lasers only for livelier songs.
+    const laserGate = THREE.MathUtils.clamp((mood - .45) * 4, 0, 1) * show;
     lasers.children.forEach((laser, index) => {
-      laser.rotation.z = laser.userData.spread + Math.sin(time * 1.3 + index * .5 + swing) * .25 * level;
+      laser.rotation.z = laser.userData.spread + Math.sin(phase * 1.6 + index * .5 + swing) * .25 * level;
       laser.rotation.x = 1.15 + Math.sin(time * .9 + index * .3) * .12;
-      laser.material.opacity = live && high * r > .25 ? Math.min(.85, (high * r - .25) * 2.4 + kick * .4) : 0;
+      laser.material.opacity = laserGate * (high * r > .2 ? Math.min(.85, (high * r - .2) * 2.4 + kick * .4) : 0);
     });
     fixtures.forEach(({ light, baseIntensity }, index) => {
-      light.intensity = baseIntensity * (1 + level * .8 + kick * 1.1);
+      light.intensity = baseIntensity * (1 + level * .8 + kick * 1.1 + flashWhite * 2);
       if (index < 4) {
-        if (live) light.color.lerp(showColor.set(palette[index % palette.length]), .05);
-        else light.color.lerp(showColor.set("#f5dbab"), .05);
+        light.color.lerp(showColor.set(live ? palette[index % palette.length] : "#f5dbab"), .05);
+        if (flashWhite > .5) light.color.set("#ffffff");
       }
     });
     // The five stage balls keep their own colours and pulse; the floating balls follow the show palette.
-    for (const { ball, phase, home, fixed } of balls) {
+    for (const { ball, phase: ballPhase, home, fixed } of balls) {
       if (fixed) ball.material.color.copy(home).multiplyScalar(1 + kick * .8);
-      else ball.material.color.lerp(live ? showColor.set(palette[Math.floor(phase) % palette.length]) : home, .06);
-      ball.rotation.y = time * .12 + phase;
+      else ball.material.color.lerp(live ? showColor.set(palette[Math.floor(ballPhase) % palette.length]) : home, .06);
+      ball.rotation.y = time * .12 + ballPhase;
     }
     for (const wash of washes) {
       wash.intensity = 2600 * (1 + level * .6 + kick * .5);
@@ -553,10 +577,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       roofLattice.emissive.lerp(live ? showColor.set(palette[0]) : showColor.set("#4a3dff"), .03);
       roofLattice.emissiveIntensity = .32 + level * .2 + kick * .15;
     }
-    // Lamp row flashes on the beat (beat gap already caps this under 3 Hz) and shimmers with the highs.
-    const flash = 1 + kick * 2.2 + high * r * .6;
+    // Lamp row flashes on the beat and shimmers with the highs.
+    const flash = 1 + kick * 2.2 + high * r * .6 * show + flashWhite * 2;
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
-  return { stage, beams, colliders, setVideo, clearVideo, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying };
+  return { stage, beams, colliders, setVideo, clearVideo, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }
