@@ -27,8 +27,6 @@ const controlledCodes = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
   "Space", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "KeyC", "KeyE"
 ]);
-// The touch run button is held; keyboard Shift toggles, so the button gets its own code.
-const actionCodes = { run: "TouchRun", crouch: "ControlLeft", jump: "Space", climb: "KeyE" };
 
 // Movement tuning, in the range of common first-person games but at human scale.
 const MOVE = {
@@ -89,6 +87,7 @@ export class Walker {
     this.crouchToggled = false;
     this.sprintToggled = false;
     this.runToggled = false;
+    this.touchMove = null; // { forward, side, run } from the touch stick (controls/touch.js)
     this.jumpRequested = false;
     this.jumpBuffer = 0;
     this.coyote = 0;
@@ -154,7 +153,8 @@ export class Walker {
       if (this.active && this.locked && !this.fixedCamera) this.look(event.movementX, event.movementY);
     });
     this.canvas.addEventListener("pointerdown", event => {
-      if (!this.active || this.inputPaused || this.fixedCamera || (event.pointerType === "mouse" && this.locked)) return;
+      // Touch is handled by controls/touch.js (stick + look zones).
+      if (event.pointerType === "touch" || !this.active || this.inputPaused || this.fixedCamera || (event.pointerType === "mouse" && this.locked)) return;
       this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
       this.canvas.setPointerCapture(event.pointerId);
     });
@@ -170,31 +170,6 @@ export class Walker {
       if (this.active && !this.inputPaused && !this.fixedCamera && !this.locked && matchMedia("(pointer:fine)").matches) this.lockPointer();
     });
 
-    for (const button of document.querySelectorAll("[data-move]")) {
-      const code = ({ forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD" })[button.dataset.move];
-      this.bindHoldButton(button, code);
-    }
-    for (const button of document.querySelectorAll("[data-action]")) {
-      const code = actionCodes[button.dataset.action];
-      this.bindHoldButton(button, code);
-    }
-  }
-
-  bindHoldButton(button, code) {
-    const down = event => {
-      event.preventDefault();
-      if (this.fixedCamera || this.inputPaused) return;
-      if (code === "Space" && !this.keys.has(code)) this.jumpRequested = true;
-      this.keys.add(code);
-    };
-    const up = event => {
-      event.preventDefault();
-      this.keys.delete(code);
-    };
-    button.addEventListener("pointerdown", down);
-    button.addEventListener("pointerup", up);
-    button.addEventListener("pointercancel", up);
-    button.addEventListener("pointerleave", up);
   }
 
   lockPointer() {
@@ -343,6 +318,10 @@ export class Walker {
     return best;
   }
 
+  nearClimbable() {
+    return this.active && !this.fixedCamera && this.findClimbable() !== null;
+  }
+
   findClimbable() {
     if (!this.climbables.length) return null;
     this.forwardVector.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
@@ -442,8 +421,9 @@ export class Walker {
     const keys = this.keys;
     const keyForward = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
     const keySide = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
-    let forward = THREE.MathUtils.clamp(keyForward + (pad?.forward || 0), -1, 1);
-    let side = THREE.MathUtils.clamp(keySide + (pad?.side || 0), -1, 1);
+    const touch = this.touchMove;
+    let forward = THREE.MathUtils.clamp(keyForward + (pad?.forward || 0) + (touch?.forward || 0), -1, 1);
+    let side = THREE.MathUtils.clamp(keySide + (pad?.side || 0) + (touch?.side || 0), -1, 1);
     const inputLength = Math.hypot(forward, side);
     if (inputLength > 1) { forward /= inputLength; side /= inputLength; }
     if (this.jumpRequested) this.jumpBuffer = MOVE.jumpBuffer;
@@ -452,10 +432,10 @@ export class Walker {
     const climbHeld = keys.has("KeyE") || Boolean(pad?.climb);
 
     // Crouch: Ctrl held, or toggled with C / gamepad B. Run: Shift toggles run / walk and stays until pressed again;
-    // gamepad L3 toggles a sprint that ends when the stick rests; the touch button is held.
+    // gamepad L3 toggles a sprint that ends when the stick rests; the touch stick runs when pushed to the rim.
     const crouchHeld = keys.has("ControlLeft") || keys.has("ControlRight") || this.crouchToggled;
     if (inputLength < .1) this.sprintToggled = false;
-    const sprintHeld = (this.runToggled || this.sprintToggled || keys.has("TouchRun")) && forward > .3;
+    const sprintHeld = (this.runToggled || this.sprintToggled || Boolean(touch?.run)) && forward > .3;
 
     // Stand up only where there is head room.
     const wantEye = crouchHeld ? MOVE.crouchEye : MOVE.standEye;

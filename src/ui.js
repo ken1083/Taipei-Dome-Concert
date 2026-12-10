@@ -2,8 +2,10 @@ export function setupUI(walker, audio) {
   const intro = document.querySelector("#intro");
   const hud = document.querySelector("#hud");
   const crosshair = document.querySelector("#crosshair");
-  const mobilePad = document.querySelector(".mobile-pad");
-  const mobileActions = document.querySelector(".mobile-actions");
+  const touchUI = document.querySelector("#touch-ui");
+  const hudToggle = document.querySelector("#hud-toggle");
+  const controlsHint = document.querySelector("#controls-hint");
+  const canvas = document.querySelector("#scene");
   const location = document.querySelector("#location");
   const notice = document.querySelector("#notice");
   const soundButton = document.querySelector("#sound");
@@ -16,6 +18,18 @@ export function setupUI(walker, audio) {
   const fixedCameraState = document.querySelector("#fixed-camera-mode-state");
   const fixedCameraLabel = document.querySelector("#fixed-camera-toggle-label");
   let noticeTimer = 0;
+  let hintTimer = 0;
+
+  // Location chip + drawer: collapsed during play so the scene stays clear; Esc (pointer release) opens it like a
+  // pause menu on desktop, tapping the scene closes it on touch.
+  const setHudOpen = open => {
+    hud.classList.toggle("open", open);
+    hudToggle.setAttribute("aria-expanded", String(open));
+  };
+  hudToggle.addEventListener("click", () => setHudOpen(!hud.classList.contains("open")));
+  canvas.addEventListener("pointerdown", () => {
+    if (hud.classList.contains("open") && !walker.fixedCamera) setHudOpen(false);
+  });
 
   const showNotice = message => {
     notice.textContent = message;
@@ -130,18 +144,28 @@ export function setupUI(walker, audio) {
   document.querySelector("#enter").addEventListener("click", () => {
     intro.classList.add("hidden");
     hud.classList.add("visible");
-    mobilePad.classList.add("visible");
-    mobileActions.classList.add("visible");
+    touchUI.classList.add("visible");
+    document.body.classList.add("playing");
+    setHudOpen(false);
     walker.activate();
-    showNotice(matchMedia("(pointer:fine)").matches ? "W A S D 移動 · 按 Esc 可選擇其他樓層" : "拖動畫面環視 · 使用方向鍵移動");
+    if (matchMedia("(pointer:fine)").matches) {
+      // Key hint fades after a few seconds, as in most PC games; the full list stays in the guide (H).
+      controlsHint.classList.add("visible");
+      window.clearTimeout(hintTimer);
+      hintTimer = window.setTimeout(() => controlsHint.classList.remove("visible"), 9000);
+    } else {
+      showNotice("左側拖動移動 · 右側拖動環視");
+    }
   });
   document.querySelector("#exit").addEventListener("click", () => {
     if (helpLayer.classList.contains("open")) setHelpOpen(false);
     walker.deactivate();
     intro.classList.remove("hidden");
     hud.classList.remove("visible");
-    mobilePad.classList.remove("visible");
-    mobileActions.classList.remove("visible");
+    touchUI.classList.remove("visible");
+    controlsHint.classList.remove("visible");
+    document.body.classList.remove("playing");
+    setHudOpen(false);
     crosshair.classList.remove("visible");
   });
 
@@ -152,6 +176,7 @@ export function setupUI(walker, audio) {
       location.textContent = label;
       for (const item of document.querySelectorAll("[data-view]")) item.classList.toggle("active", item === button);
       if (walker.fixedCamera) showNotice(`固定機位已切換：${label}`);
+      else if (!walker.locked) setHudOpen(false);
     });
   }
 
@@ -187,7 +212,13 @@ export function setupUI(walker, audio) {
   walker.onLockChange = locked => {
     crosshair.classList.toggle("visible", locked);
     document.body.classList.toggle("pointer-locked", locked);
-    if (!locked && walker.active && !walker.fixedCamera && !helpLayer.classList.contains("open") && !document.body.classList.contains("media-open")) showNotice("已釋放滑鼠 · 點選左側位置切換樓層");
+    const paused = !locked && walker.active && !walker.fixedCamera && !helpLayer.classList.contains("open") && !document.body.classList.contains("media-open");
+    if (paused) {
+      setHudOpen(true);
+      showNotice("已暫停 · 選擇位置，或點擊畫面繼續");
+    } else if (locked) {
+      setHudOpen(false);
+    }
   };
 
   selectHelpTab(matchMedia("(pointer:coarse)").matches ? "touch" : "keyboard");

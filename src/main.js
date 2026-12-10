@@ -9,6 +9,7 @@ import { buildStage } from "./world/stage.js";
 import { buildCrowd } from "./world/crowd.js";
 import { buildStairs } from "./world/stairs.js";
 import { Walker } from "./controls/walker.js";
+import { setupTouchControls } from "./controls/touch.js";
 import { ArenaAudio } from "./audio.js";
 import { setupMediaUI } from "./media.js";
 import { setupUI } from "./ui.js";
@@ -39,6 +40,15 @@ scene.background = new THREE.Color("#030406");
 // Purple haze: the show photos read through stage smoke lit by the wash lights.
 scene.fog = new THREE.FogExp2("#15112a", .0024);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, .1, 600);
+// Keep at least ~75 degrees across in portrait (a fixed 68-degree vertical FOV leaves a narrow slit), capped at 100.
+function fitFov() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  const minHorizontal = 75 * Math.PI / 180;
+  const vertical = 2 * Math.atan(Math.tan(minHorizontal / 2) / camera.aspect) * 180 / Math.PI;
+  camera.fov = Math.min(100, Math.max(68, vertical));
+  camera.updateProjectionMatrix();
+}
+fitFov();
 camera.position.set(18, 1.72, 8);
 
 scene.add(new THREE.HemisphereLight("#6f6fc4", "#2a2018", .65));
@@ -75,6 +85,7 @@ colliders.push(...stage.colliders);
 const crowd = buildCrowd(scene);
 
 const walker = new Walker(camera, canvas, walkables, colliders, climbables);
+setupTouchControls(walker, canvas);
 const panorama = new PanoramaView(renderer, scene);
 const audio = new ArenaAudio();
 setupMediaUI(walker, audio, stage, crowd);
@@ -109,8 +120,7 @@ function frame() {
 frame();
 
 window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  fitFov();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(window.innerWidth, window.innerHeight);

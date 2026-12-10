@@ -42,10 +42,10 @@
         <p class="intro-hint">桌機體驗最佳 · 支持 Xbox / PlayStation 手柄</p>
       </section>
       <aside class="hud" id="hud" aria-label="漫遊控制">
-        <div class="hud-top">
-          <div><span class="live-dot"></span><span id="location">場地中央</span></div>
-          <button id="exit" class="text-button" type="button">離開漫遊</button>
-        </div>
+        <button id="hud-toggle" class="hud-chip" type="button" aria-expanded="false" aria-controls="hud-drawer">
+          <span class="live-dot" aria-hidden="true"></span><span id="location">場地中央</span><span class="hud-chip-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="hud-drawer" id="hud-drawer">
         <div class="view-list" aria-label="快速前往">
           <button class="view-button active" data-view="floor" type="button"><span>01</span>場地中央</button>
           <button class="view-button" data-view="lower" type="button"><span>02</span>下層內野看台</button>
@@ -57,9 +57,13 @@
           <span class="fixed-camera-copy"><strong id="fixed-camera-toggle-label">固定機位</strong><small id="fixed-camera-mode-state">橫向 180° 全景 · 按下後鎖定</small></span>
           <span class="fixed-camera-arrow" aria-hidden="true">◉</span>
         </button>
-        <div class="controls-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 <span>滑鼠環視</span></div>
-        <button id="control-note" class="control-note" type="button" aria-controls="help-layer">按 <kbd>H</kbd> 查看操作指南</button>
+        <div class="hud-drawer-foot">
+          <button id="control-note" class="control-note" type="button" aria-controls="help-layer">操作指南 <kbd>H</kbd></button>
+          <button id="exit" class="text-button" type="button">離開漫遊</button>
+        </div>
+        </div>
       </aside>
+      <div class="controls-hint" id="controls-hint" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 <span>滑鼠環視</span> <kbd>Shift</kbd> 跑 <kbd>Space</kbd> 跳 <kbd>Esc</kbd> 選單</div>
       <div class="help-layer" id="help-layer" aria-hidden="true">
         <button id="help-backdrop" class="help-backdrop" type="button" tabindex="-1" aria-label="關閉操作指南"></button>
         <aside class="help-panel" id="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
@@ -105,13 +109,13 @@
           </section>
           <section class="guide-content" id="guide-touch" role="tabpanel" aria-labelledby="tab-touch" data-help-content="touch" hidden>
             <div class="binding-list">
-              <div class="binding-row"><div class="binding-info"><strong>移動</strong><small>按住方向鍵</small></div><div class="key-stack"><span class="key-label">左下角</span></div></div>
-              <div class="binding-row"><div class="binding-info"><strong>環視</strong><small>在場景上拖曳</small></div><div class="key-stack"><span class="key-label">滑動畫面</span></div></div>
-              <div class="binding-row"><div class="binding-info"><strong>跑 / 蹲</strong><small>按住動作鍵</small></div><div class="key-stack"><kbd>跑</kbd><span class="key-or">·</span><kbd>蹲</kbd></div></div>
-              <div class="binding-row"><div class="binding-info"><strong>跳 / 攀</strong><small>點擊跳躍，靠近桁架時按住攀爬</small></div><div class="key-stack"><kbd>跳</kbd><span class="key-or">·</span><kbd>攀</kbd></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>移動</strong><small>在左側按住拖動，搖桿出現在手指下；推到底自動跑步</small></div><div class="key-stack"><span class="key-label">左側拖動</span></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>環視</strong><small>在右側拖動畫面</small></div><div class="key-stack"><span class="key-label">右側拖動</span></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>跑 / 蹲</strong><small>點一下切換，再點一次取消</small></div><div class="key-stack"><kbd>跑</kbd><span class="key-or">·</span><kbd>蹲</kbd></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>跳 / 攀</strong><small>點擊跳躍；面向梯子時出現攀爬鍵，按住爬</small></div><div class="key-stack"><kbd>跳</kbd><span class="key-or">·</span><kbd>攀</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>固定機位</strong><small>鎖定 180° 全景並從左側選觀賞點</small></div><div class="key-stack"><span class="key-label">面板按鈕</span></div></div>
             </div>
-            <p class="guide-tip"><span class="tip-mark">i</span><span>若按鍵不好按，可旋轉手機橫向遊玩；操作按鈕會避開底部安全區。</span></p>
+            <p class="guide-tip"><span class="tip-mark">i</span><span>左上角的位置標籤可展開選單：切換觀賞點、固定機位、操作指南。直向和橫向都可以玩，橫向視野更寬。</span></p>
           </section>
           <section class="guide-content" id="guide-settings" role="tabpanel" aria-labelledby="tab-settings" data-help-content="settings" hidden>
             <div class="binding-list">
@@ -185,15 +189,14 @@
       <video id="local-video-source" class="media-source" playsinline preload="metadata"></video>
       <div class="media-caption" id="media-caption" role="region" aria-label="影片字幕" aria-live="polite" hidden></div>
       <div class="crosshair" id="crosshair" aria-hidden="true"><i></i></div>
-      <div class="mobile-pad" aria-label="移動控制">
-        <button data-move="forward" aria-label="前進">▲</button>
-        <div><button data-move="left" aria-label="左移">◀</button><button data-move="back" aria-label="後退">▼</button><button data-move="right" aria-label="右移">▶</button></div>
-      </div>
-      <div class="mobile-actions" aria-label="動作控制">
-        <button data-action="run" aria-label="按住跑步">跑</button>
-        <button data-action="crouch" aria-label="按住蹲伏">蹲</button>
-        <button data-action="jump" aria-label="跳躍">跳</button>
-        <button data-action="climb" aria-label="按住攀牆">攀</button>
+      <div class="touch-ui" id="touch-ui" aria-label="觸控操作">
+        <div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="touch-stick-knob"></div></div>
+        <div class="touch-actions">
+          <button class="touch-button touch-climb" data-touch="climb" type="button" aria-label="按住攀爬">攀</button>
+          <button class="touch-button touch-run" data-touch="run" type="button" aria-pressed="false" aria-label="切換跑步">跑</button>
+          <button class="touch-button touch-crouch" data-touch="crouch" type="button" aria-pressed="false" aria-label="切換蹲伏">蹲</button>
+          <button class="touch-button touch-jump" data-touch="jump" type="button" aria-label="跳躍">跳</button>
+        </div>
       </div>
       <div class="loading" id="loading"><div class="loader"></div><span>正在打開場館燈光…</span></div>
       <div class="notice" id="notice" role="status" aria-live="polite"></div>
