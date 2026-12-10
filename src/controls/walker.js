@@ -18,7 +18,12 @@ function viewStations() {
     floor: face(18, .04, 20 + STAGE_SHIFT, "場地中央"),
     lower: seat(LOWER, 8, "下層內野看台"),
     lounge: seat(MIDDLE, 8, "中層看台"),
-    upper: seat(UPPER, 6, "上層看台")
+    upper: seat(UPPER, 6, "上層看台"),
+    // Cinema seat: back edge of the FOH platform (deck top 1 m), eye over the console, facing the main LED panel.
+    cinema: (() => {
+      const x = 0, y = 1, z = 31 + STAGE_SHIFT, screen = { y: 9.975, z: -58 + STAGE_SHIFT };
+      return { x, y, z, label: "觀影位置", yaw: 0, pitch: Math.atan2(screen.y - (y + 1.68), z - screen.z) };
+    })()
   };
 }
 import { collidesAt } from "../world/colliders.js";

@@ -213,7 +213,7 @@ export function setupUI(walker, audio) {
   walker.onLockChange = locked => {
     crosshair.classList.toggle("visible", locked);
     document.body.classList.toggle("pointer-locked", locked);
-    const paused = !locked && walker.active && !walker.fixedCamera && !helpLayer.classList.contains("open") && !document.body.classList.contains("media-open");
+    const paused = !locked && walker.active && !walker.fixedCamera && !helpLayer.classList.contains("open") && !document.body.classList.contains("media-open") && !document.body.classList.contains("cinema");
     if (paused) {
       setHudOpen(true);
       showNotice("已暫停 · 選擇位置，或點擊畫面繼續");

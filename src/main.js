@@ -41,8 +41,16 @@ scene.background = new THREE.Color("#030406");
 scene.fog = new THREE.FogExp2("#15112a", .0024);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, .1, 600);
 // Keep at least ~75 degrees across in portrait (a fixed 68-degree vertical FOV leaves a narrow slit), capped at 100.
+let cinema = false;
 function fitFov() {
   camera.aspect = window.innerWidth / window.innerHeight;
+  if (cinema) {
+    // Cinema seat is 89 m from the main panel (22.6 x 10.75 m): frame it with ~20% margin either way.
+    const across = 2 * Math.atan(Math.tan(Math.atan(13.6 / 89)) / camera.aspect);
+    camera.fov = THREE.MathUtils.radToDeg(Math.max(2 * Math.atan(6.7 / 89), across));
+    camera.updateProjectionMatrix();
+    return;
+  }
   const minHorizontal = 75 * Math.PI / 180;
   const vertical = 2 * Math.atan(Math.tan(minHorizontal / 2) / camera.aspect) * 180 / Math.PI;
   camera.fov = Math.min(100, Math.max(68, vertical));
@@ -88,7 +96,7 @@ const walker = new Walker(camera, canvas, walkables, colliders, climbables);
 setupTouchControls(walker, canvas);
 const panorama = new PanoramaView(renderer, scene);
 const audio = new ArenaAudio();
-setupMediaUI(walker, audio, stage, crowd);
+setupMediaUI(walker, audio, stage, crowd, on => { cinema = on; fitFov(); });
 setupUI(walker, audio);
 
 const composer = new EffectComposer(renderer);

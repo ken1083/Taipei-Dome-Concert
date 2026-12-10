@@ -23,6 +23,8 @@ export class ArenaAudio {
     this.energy = 0;
     this.forward = new THREE.Vector3();
     this.reverbPlace = 1; // wetter high up in the bowl, drier on the floor near the PA
+    this.normalize = true; // even out loud and quiet files (see levelTrack)
+    this.timeData = new Float32Array(1024);
   }
 
   async toggle() {
@@ -49,7 +51,14 @@ export class ArenaAudio {
     const context = this.context;
     this.master = context.createGain();
     this.master.gain.value = this.volumes.master;
-    this.master.connect(context.destination);
+    // Safety limiter so a boosted quiet track (or two sources at once) never clips.
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = .003;
+    limiter.release.value = .25;
+    this.master.connect(limiter).connect(context.destination);
 
     this.ambienceGain = context.createGain();
     this.ambienceGain.gain.value = 0;
@@ -122,6 +131,7 @@ export class ArenaAudio {
     try {
       const context = this.context;
       const source = context.createMediaElementSource(element);
+      const level = context.createGain(); // automatic level (volume balance), before the user's volume
       const gain = context.createGain();
       gain.gain.value = this.volumes[kind] ?? this.volumes.music;
       // Force stereo so a mono file still feeds both sides of the PA.
@@ -130,7 +140,7 @@ export class ArenaAudio {
       gain.channelInterpretation = "speakers";
       const split = context.createChannelSplitter(2);
       const bus = context.createGain();
-      source.connect(gain).connect(split);
+      source.connect(level).connect(gain).connect(split);
       const speakers = [];
       const addSpeaker = ([x, y, z], side, delay, level) => {
         const panner = context.createPanner();
@@ -175,8 +185,9 @@ export class ArenaAudio {
       analyser.smoothingTimeConstant = .55;
       const sink = context.createGain();
       sink.gain.value = 0;
-      gain.connect(analyser).connect(sink).connect(this.master);
-      const channel = { element, kind, source, gain, speakers, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
+      level.connect(analyser).connect(sink).connect(this.master);
+      const channel = { element, kind, source, level, levelDb: 0, gain, speakers, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
+      element.addEventListener("loadedmetadata", () => { channel.levelDb = 0; level.gain.value = 1; });
       this.mediaNodes.set(element, channel);
       this.channels.push(channel);
       return channel;
@@ -237,6 +248,32 @@ export class ArenaAudio {
     return this.channels.find(channel => !channel.element.paused && !channel.element.ended && !channel.element.muted)?.data || null;
   }
 
+  // Volume balance: a slow automatic gain that pulls each file toward -18 dBFS RMS, within +/-12 dB.
+  // shortcut: running AGC, not true LUFS (that needs the whole file decoded up front); quiet intros get a gentle lift.
+  levelTrack(channel, delta) {
+    const target = this.normalize ? this.measureDb(channel) : null;
+    if (target === null) {
+      if (!this.normalize && channel.levelDb !== 0) {
+        channel.levelDb = 0;
+        channel.level.gain.setTargetAtTime(1, this.context.currentTime, .3);
+      }
+      return;
+    }
+    // Faster for the first 8 s of a file so it settles quickly, then slow so the song's dynamics survive.
+    const rate = channel.element.currentTime < 8 ? .35 : .06;
+    channel.levelDb = Math.max(-12, Math.min(12, channel.levelDb + (-18 - target) * rate * delta));
+    channel.level.gain.setTargetAtTime(10 ** (channel.levelDb / 20), this.context.currentTime, .1);
+  }
+
+  // Level after the automatic gain (the analyser sits there), in dBFS; null when silent.
+  measureDb(channel) {
+    channel.analyser.getFloatTimeDomainData(this.timeData);
+    let sum = 0;
+    for (const value of this.timeData) sum += value * value;
+    const rms = Math.sqrt(sum / this.timeData.length);
+    return rms > .003 ? 20 * Math.log10(rms) : null;
+  }
+
   // Per-frame band levels (0..1) plus a kick-drum beat flag for the light show.
   getLevels(delta = 1 / 60) {
     const bins = { low: 0, mid: 0, high: 0, all: 0 };
@@ -255,6 +292,7 @@ export class ArenaAudio {
       bins.mid = Math.max(bins.mid, band(180, 2000));
       bins.high = Math.max(bins.high, band(2000, 9000));
       bins.all = Math.max(bins.all, band(90, 12000));
+      this.levelTrack(channel, delta);
     }
     this.energy += (bins.all - this.energy) * (bins.all > this.energy ? .32 : .08);
     const lowAverage = this.lowAverage ?? bins.low;

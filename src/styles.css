@@ -202,6 +202,10 @@ kbd { min-width: 17px; height: 17px; display: inline-grid; place-items: center; 
 .track-row { flex: 1; min-width: 0; min-height: 39px; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid transparent; background: rgba(255,255,255,.018); color: #c9c7bf; text-align: left; }
 .track-row:hover { background: rgba(255,255,255,.06); }
 .track-row.active { border-color: rgba(223,183,102,.27); background: rgba(223,183,102,.075); color: #f0d18a; }
+.track-handle { flex: 0 0 auto; width: 30px; min-height: 39px; border: 1px solid transparent; background: rgba(255,255,255,.018); color: #77796f; font-size: 12px; letter-spacing: -2px; cursor: grab; touch-action: none; }
+.track-handle:hover, .track-handle:focus-visible { color: var(--gold); }
+.track-item.dragging { opacity: .75; outline: 1px dashed rgba(223,183,102,.6); }
+.track-item.dragging .track-handle { cursor: grabbing; }
 .track-remove { flex: 0 0 auto; width: 38px; min-height: 39px; border: 1px solid transparent; background: rgba(255,255,255,.018); color: #8f918c; font-size: 17px; }
 .track-remove:hover { border-color: rgba(230,120,108,.35); background: rgba(220,100,90,.08); color: #efaaa2; }
 .track-number { flex: 0 0 auto; color: #9b8b66; font: 9px "DM Mono", monospace; }
@@ -373,3 +377,14 @@ kbd { min-width: 17px; height: 17px; display: inline-grid; place-items: center; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.level-option { margin-top: 12px; }
+.cinema-button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0 0 9px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.03); color: #e8e5dd; font-size: 11px; text-align: left; }
+.cinema-button:hover { border-color: rgba(223,183,102,.6); }
+.cinema-button span { color: var(--gold); font-size: 15px; }
+.cinema-button kbd { margin-left: auto; }
+.media-cinema { margin-top: 12px; }
+/* Cinema: nothing over the picture but a fading exit button. */
+.cinema .topbar, .cinema .hud, .cinema .touch-ui, .cinema .now-playing-chip, .cinema .controls-hint, .cinema .crosshair, .cinema .footer, .cinema .vignette, .cinema .notice { opacity: 0 !important; pointer-events: none !important; }
+.cinema-exit { position: absolute; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 1px solid rgba(255,255,255,.25); background: rgba(8,11,15,.7); color: #eee; font-size: 12px; backdrop-filter: blur(10px); opacity: 0; transition: opacity .3s; }
+.cinema .cinema-exit { display: inline-flex; }
+.cinema .cinema-exit.show, .cinema .cinema-exit:focus-visible { opacity: 1; }

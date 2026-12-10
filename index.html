@@ -60,6 +60,7 @@
           <span class="fixed-camera-copy"><strong id="fixed-camera-toggle-label">固定機位</strong><small id="fixed-camera-mode-state">橫向 180° 全景 · 按下後鎖定</small></span>
           <span class="fixed-camera-arrow" aria-hidden="true">◉</span>
         </button>
+        <button class="cinema-button" type="button" data-cinema><span aria-hidden="true">▭</span>觀影模式<kbd>T</kbd></button>
         <div class="hud-drawer-foot">
           <button id="control-note" class="control-note" type="button" aria-controls="help-layer">操作指南 <kbd>H</kbd></button>
           <button id="exit" class="text-button" type="button">離開漫遊</button>
@@ -93,6 +94,7 @@
               <div class="binding-row"><div class="binding-info"><strong>跳躍</strong><small>約 1 m 高，可跳上低台</small></div><div class="key-stack"><kbd class="key-wide">Space</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>攀爬</strong><small>靠近指定桁架後按住</small></div><div class="key-stack"><kbd>E</kbd><span class="key-or">＋</span><kbd>W</kbd><span class="key-or">/</span><kbd>S</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>固定機位</strong><small>切換 180° 全景觀賞</small></div><div class="key-stack"><kbd>V</kbd></div></div>
+              <div class="binding-row"><div class="binding-info"><strong>觀影模式</strong><small>坐到混音台看大螢幕；Esc 退出</small></div><div class="key-stack"><kbd>T</kbd></div></div>
               <div class="binding-row"><div class="binding-info"><strong>媒體</strong><small>開播放台 / 播放暫停 / 上一首、下一首；鍵盤媒體鍵也可用</small></div><div class="key-stack"><kbd>M</kbd><span class="key-or">·</span><kbd>P</kbd><span class="key-or">·</span><kbd>[</kbd><kbd>]</kbd></div></div>
             </div>
             <p class="guide-tip"><span class="tip-mark">i</span><span>攀爬只在舞台兩側指定桁架有效；按住 E 後用 W / S 調整高度，按 Space 可跳離。</span></p>
@@ -166,7 +168,7 @@
             <div class="media-player">
               <div class="now-playing"><span class="playing-mark" aria-hidden="true">♫</span><div><strong id="audio-name">尚未選擇曲目</strong><small id="audio-state">選擇音訊檔案，建立播放清單</small></div></div>
               <div class="seek-line"><span id="audio-current">0:00</span><input id="audio-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="音樂播放進度"><span id="audio-duration">0:00</span></div>
-              <div class="transport-row"><button id="audio-previous" class="transport-button" type="button" aria-label="上一首" disabled>⏮</button><button id="audio-play" class="transport-play" type="button" aria-label="播放音樂" disabled>▶ <span>播放</span></button><button id="audio-next" class="transport-button" type="button" aria-label="下一首" disabled>⏭</button><button id="audio-loop" class="transport-button loop-button" type="button" aria-label="單曲循環關閉" aria-pressed="false">↻</button></div>
+              <div class="transport-row"><button id="audio-previous" class="transport-button" type="button" aria-label="上一首" disabled>⏮</button><button id="audio-play" class="transport-play" type="button" aria-label="播放音樂" disabled>▶ <span>播放</span></button><button id="audio-next" class="transport-button" type="button" aria-label="下一首" disabled>⏭</button><button id="audio-shuffle" class="transport-button loop-button" type="button" aria-label="隨機播放關閉" aria-pressed="false">⤨</button><button id="audio-loop" class="transport-button loop-button" type="button" aria-label="循環關閉（點擊切換）" aria-pressed="false">↻</button></div>
             </div>
             <div class="volume-grid">
               <label><span>總音量</span><input id="master-volume" type="range" min="0" max="1" step="0.01" value="1"><output id="master-volume-value">100%</output></label>
@@ -174,6 +176,7 @@
               <label><span>場館環境</span><input id="ambience-volume" type="range" min="0" max="1" step="0.01" value="0.48"><output id="ambience-volume-value">48%</output></label>
               <label><span>場館混響</span><input id="reverb-volume" type="range" min="0" max="0.7" step="0.01" value="0.22"><output id="reverb-volume-value">22%</output></label>
             </div>
+            <label class="sync-option level-option"><input id="volume-balance" type="checkbox" checked><span><strong>音量平衡</strong><small>自動拉近大聲和小聲的檔案（音樂與影片都適用）</small></span></label>
             <div class="lighting-control"><label><input id="light-reactive" type="checkbox" checked><span><strong>讓舞台燈光隨音樂律動</strong><small>可關閉節奏反應，減少動態光效</small></span></label><input id="light-response" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="音樂燈光反應強度"></div>
           </section>
           <section class="media-content" id="media-video" role="tabpanel" aria-labelledby="media-tab-video" data-media-content="video" hidden>
@@ -187,6 +190,7 @@
               <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>
               <div class="transport-row"><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled>▶ <span>播放影片</span></button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false">↻</button></div>
             </div>
+            <button class="cinema-button media-cinema" type="button" data-cinema><span aria-hidden="true">▭</span>觀影模式：坐到最佳位置看大螢幕<kbd>T</kbd></button>
             <div class="volume-grid video-volumes"><label><span>影片音量</span><input id="stage-volume" type="range" min="0" max="1" step="0.01" value="0.82"><output id="stage-volume-value">82%</output></label></div>
             <div class="caption-row"><label class="caption-pick" for="caption-file">新增字幕（.vtt）</label><input id="caption-file" class="visually-hidden" type="file" accept=".vtt,text/vtt" aria-label="選擇 WebVTT 字幕檔案"><span id="caption-name">選填</span></div>
           </section>
@@ -203,6 +207,7 @@
         <button id="now-play" class="now-play" type="button" aria-label="播放">▶</button>
         <button id="now-open" class="now-open" type="button" aria-label="打開媒體播放台"><span class="now-eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="now-title"></span></button>
       </div>
+      <button id="cinema-exit" class="cinema-exit" type="button">退出觀影 <kbd>Esc</kbd></button>
       <div class="drop-hint" aria-hidden="true"><div><strong>放開以加入</strong><small>音訊加入播放清單 · 影片投上大螢幕 · .vtt 作為字幕<br>檔案只在本機播放，不上傳、不保存</small></div></div>
       <div class="touch-ui" id="touch-ui" aria-label="觸控操作">
         <div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="touch-stick-knob"></div></div>
