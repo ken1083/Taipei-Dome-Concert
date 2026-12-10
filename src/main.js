@@ -112,6 +112,7 @@ function frame() {
   const levels = audio.getLevels(delta);
   crowd.animate(elapsed, levels, camera);
   stage.setEnergy(levels, elapsed);
+  stage.drawNowPlaying(audio.spectrum(), elapsed);
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
   if (walker.fixedCamera) panorama.render(camera, now);
   else composer.render(delta);

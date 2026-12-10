@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { materials, makeCanvasTexture } from "./materials.js";
+import { themed, fitFont } from "./theme.js";
 import { makeBox } from "./helpers.js";
 import { boxCollider } from "./colliders.js";
 
@@ -27,7 +28,7 @@ const B_STAGE = { z: 8, size: 13, height: 1.6 };
 const ledPoint = (phi, y = 0) => new THREE.Vector3(LED.radius * Math.sin(phi), y, LED.centerZ - LED.radius * Math.cos(phi));
 
 // Original placeholder artwork for the five screens: logo in the centre, starry "IMAG" panels either side.
-function panelTexture(center, seed) {
+function panelTexture(center, seed, theme = null) {
   return makeCanvasTexture((ctx, w, h) => {
     const sky = ctx.createLinearGradient(0, 0, w, h);
     sky.addColorStop(0, center ? "#2a0d3a" : "#071a3a");
@@ -46,11 +47,11 @@ function panelTexture(center, seed) {
       g.addColorStop(.5, "#ffd36b");
       g.addColorStop(1, "#5fd8ff");
       ctx.fillStyle = g;
-      ctx.font = "bold 190px Arial, sans-serif";
-      ctx.fillText("MAYDAY", w / 2, h * .46);
+      fitFont(ctx, theme.title, "bold", 190, "Arial, sans-serif", w * .9);
+      ctx.fillText(theme.title, w / 2, h * .46);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "54px Arial, sans-serif";
-      ctx.fillText("5525 · 回到那一天", w / 2, h * .8);
+      fitFont(ctx, theme.subtitle, "", 54, "Arial, sans-serif", w * .9);
+      ctx.fillText(theme.subtitle, w / 2, h * .8);
     } else {
       const g = ctx.createRadialGradient(w * (.3 + seed * .1), h * .5, 10, w * .5, h * .5, w * .55);
       g.addColorStop(0, "rgba(120,200,255,.55)");
@@ -187,7 +188,9 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const videoScreens = [];
   for (let k = -2; k <= 2; k += 1) {
     const phi = k * PANEL_STEP;
-    const material = new THREE.MeshBasicMaterial({ map: panelTexture(k === 0, k), toneMapped: false });
+    const material = k === 0
+      ? themed(new THREE.MeshBasicMaterial({ toneMapped: false }), t => panelTexture(true, k, t))
+      : new THREE.MeshBasicMaterial({ map: panelTexture(false, k), toneMapped: false });
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(LED.panelWidth, LED.panelHeight), material);
     panel.position.copy(ledPoint(phi, LED.panelBottom + LED.panelHeight / 2));
     panel.rotation.y = -phi;
@@ -398,6 +401,65 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   scene.add(stage);
 
   const activeVideoMaterials = [];
+  // Music-only playback: the centre panel shows the track title over a live spectrum (redrawn ~20 times a second).
+  const centre = videoScreens.find(({ group }) => group === "main");
+  const nowCanvas = document.createElement("canvas");
+  nowCanvas.width = 1024;
+  nowCanvas.height = 512;
+  const nowContext = nowCanvas.getContext("2d");
+  const nowTexture = new THREE.CanvasTexture(nowCanvas);
+  nowTexture.colorSpace = THREE.SRGBColorSpace;
+  const nowMaterial = new THREE.MeshBasicMaterial({ map: nowTexture, toneMapped: false });
+  let nowTitle = null;
+  let nowDrawn = -1;
+  const centreHasVideo = () => activeVideoMaterials.some(({ screenMesh }) => screenMesh === centre.mesh);
+  const refreshCentre = () => {
+    if (!centreHasVideo()) centre.mesh.material = nowTitle ? nowMaterial : centre.originalMaterial;
+  };
+  const showNowPlaying = title => {
+    nowTitle = title || null;
+    nowDrawn = -1;
+    refreshCentre();
+  };
+  const drawNowPlaying = (spectrum, time) => {
+    if (!nowTitle || centre.mesh.material !== nowMaterial || time - nowDrawn < .05) return;
+    nowDrawn = time;
+    const ctx = nowContext, w = nowCanvas.width, h = nowCanvas.height;
+    const sky = ctx.createLinearGradient(0, 0, w, h);
+    sky.addColorStop(0, "#160a2c");
+    sky.addColorStop(1, "#08183a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+    // 48 bars over ~40 Hz-12 kHz on a log scale; the spectrum array is the analyser's byte data.
+    const bars = 48, barWidth = w / bars;
+    for (let i = 0; i < bars; i += 1) {
+      let value = 0;
+      if (spectrum) {
+        const index = Math.min(spectrum.length - 1, Math.floor(2 * Math.pow(spectrum.length / 4, i / bars)));
+        value = spectrum[index] / 255;
+      }
+      const barHeight = Math.max(4, value * h * .55);
+      const hue = 190 + i * 2.6;
+      ctx.fillStyle = `hsla(${hue},90%,${55 + value * 20}%,.9)`;
+      ctx.fillRect(i * barWidth + 3, h - barHeight - 18, barWidth - 6, barHeight);
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,.7)";
+    ctx.font = "500 30px Arial, sans-serif";
+    ctx.fillText("NOW PLAYING", w / 2, h * .17);
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#8fd8ff";
+    ctx.shadowBlur = 18;
+    const title = nowTitle.replace(/\.[a-z0-9]{2,5}$/i, "");
+    fitFont(ctx, title, "bold", 96, "Arial, sans-serif", w * .9);
+    ctx.fillText(title, w / 2, h * .36);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    for (let x = 0; x < w; x += 12) ctx.fillRect(x, 0, 1.5, h);
+    for (let y = 0; y < h; y += 12) ctx.fillRect(0, y, w, 1.5);
+    nowTexture.needsUpdate = true;
+  };
   const clearVideo = () => {
     for (const { screenMesh, originalMaterial, material, texture } of activeVideoMaterials) {
       screenMesh.material = originalMaterial;
@@ -405,6 +467,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       texture.dispose();
     }
     activeVideoMaterials.length = 0;
+    refreshCentre();
   };
   const setVideo = (video, target = "all") => {
     clearVideo();
@@ -428,6 +491,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       mesh.material = material;
       activeVideoMaterials.push({ screenMesh: mesh, originalMaterial, material, texture });
     }
+    refreshCentre();
     return targets.length > 0;
   };
 
@@ -494,5 +558,5 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
-  return { stage, beams, colliders, setVideo, clearVideo, setEnergy, setReactiveScale };
+  return { stage, beams, colliders, setVideo, clearVideo, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying };
 }

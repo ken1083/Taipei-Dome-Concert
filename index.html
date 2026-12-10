@@ -126,6 +126,12 @@
               <label class="binding-row setting-row"><span class="binding-info"><strong>滑鼠靈敏度</strong><small id="mouse-sensitivity-value">1.0×</small></span><input id="mouse-sensitivity" type="range" min="0.3" max="3" step="0.1" value="1"></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>手柄靈敏度</strong><small id="pad-sensitivity-value">1.0×</small></span><input id="pad-sensitivity" type="range" min="0.3" max="3" step="0.1" value="1"></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>反轉上下視角</strong><small>滑鼠與右搖桿</small></span><input id="invert-y" type="checkbox"></label>
+              <label class="binding-row setting-row"><span class="binding-info"><strong>場館主題</strong><small>大螢幕、記分板和看台燈帶的文字</small></span><select id="venue-theme" class="setting-select"><option value="mayday">五月天 5525</option><option value="venue">台北大巨蛋（中性）</option><option value="custom">自訂文字</option></select></label>
+              <div class="theme-custom" id="theme-custom" hidden>
+                <label><span>主標題</span><input id="theme-title" type="text" maxlength="24" placeholder="例如：生日派對" autocomplete="off"></label>
+                <label><span>副標題</span><input id="theme-subtitle" type="text" maxlength="40" placeholder="例如：2026 · 台北" autocomplete="off"></label>
+              </div>
+              <label class="binding-row setting-row"><span class="binding-info"><strong>大螢幕顯示正在播放</strong><small>只播音樂時，主螢幕顯示歌名和頻譜</small></span><input id="screen-now-playing" type="checkbox" checked></label>
             </div>
             <p class="guide-tip"><span class="tip-mark">i</span><span>設定只在這個分頁有效，不會保存；重新整理後恢復預設。</span></p>
           </section>

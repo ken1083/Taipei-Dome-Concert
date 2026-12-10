@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { materials, makeCanvasTexture } from "./materials.js";
+import { themed, fitFont } from "./theme.js";
 import { bowlPoint, dirPoint, polarBand, polarRing, tubeThrough } from "./helpers.js";
 import { buildSeating } from "./seating.js";
 import {
@@ -42,7 +43,7 @@ function polarPanel(angle, r, y, width, height, material) {
   return mesh;
 }
 
-function ribbonTexture() {
+function ribbonTexture(text) {
   return makeCanvasTexture((ctx, w, h) => {
     const gradient = ctx.createLinearGradient(0, 0, w, 0);
     gradient.addColorStop(0, "#0a1830");
@@ -53,7 +54,8 @@ function ribbonTexture() {
     ctx.fillStyle = "#e9f3ff";
     ctx.font = "bold 44px Arial, sans-serif";
     ctx.textBaseline = "middle";
-    for (let x = 20; x < w; x += 520) ctx.fillText("MAYDAY 5525 · 回到那一天", x, h / 2);
+    const step = ctx.measureText(text).width + 120;
+    for (let x = 20; x < w; x += step) ctx.fillText(text, x, h / 2);
   }, 2048, 64);
 }
 
@@ -71,10 +73,10 @@ function boardTexture(title, subtitle) {
     }
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = `bold ${Math.floor(h * .26)}px Arial, sans-serif`;
+    fitFont(ctx, title, "bold", Math.floor(h * .26), "Arial, sans-serif", w * .9);
     ctx.fillText(title, w / 2, h * .52);
     ctx.fillStyle = "#9fd2ff";
-    ctx.font = `${Math.floor(h * .09)}px Arial, sans-serif`;
+    fitFont(ctx, subtitle, "", Math.floor(h * .09), "Arial, sans-serif", w * .9);
     ctx.fillText(subtitle, w / 2, h * .72);
   }, 1024, 576);
 }
@@ -139,7 +141,7 @@ export function buildDome(scene) {
   // The same line carries on up as a 1 m glass parapet in front of the middle tier's first row.
   structure.add(polarBand(fasciaR, a => middleY0(a) - .3, a => middleY0(a) + 1, materials.glass));
   colliders.push({ type: "polar", radius: a => concourseOuter(a) + .2, where: hasMiddle, thickness: .3, minY: 6.5, maxY: 16, bottom: concourseY, top: a => middleY0(a) + 1, gaps: MIDDLE_STAIR_AISLES, gapWidth: .012 });
-  const ribbon = polarBand(a => fasciaR(a) && fasciaR(a) - .06, a => middleY0(a) - 1.25, a => middleY0(a) - .45, new THREE.MeshBasicMaterial({ map: ribbonTexture(), toneMapped: false, side: THREE.DoubleSide }));
+  const ribbon = polarBand(a => fasciaR(a) && fasciaR(a) - .06, a => middleY0(a) - 1.25, a => middleY0(a) - .45, themed(new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }), t => ribbonTexture(t.subtitle ? `${t.title} · ${t.subtitle}` : t.title)));
   ribbon.material.map.repeat.set(8, 1);
   structure.add(ribbon);
   const portalMaterial = new THREE.MeshBasicMaterial({ color: "#020304" });
@@ -185,12 +187,12 @@ export function buildDome(scene) {
   // Delta main LED board 30.72 x 17.28 m on the centre-field wall, about 35-52 m up (photo); two 11 x 6 m boards hang
   // low over the outfield lower blocks, either side of centre field.
   const cf = -Math.PI / 2;
-  structure.add(polarPanel(cf, eaveRadius(cf) - 2.2, 43.8, 30.72, 17.28, new THREE.MeshBasicMaterial({ map: boardTexture("MAYDAY", "5525 LIVE TOUR · 回到那一天 · TAIPEI DOME"), toneMapped: false })));
+  structure.add(polarPanel(cf, eaveRadius(cf) - 2.2, 43.8, 30.72, 17.28, themed(new THREE.MeshBasicMaterial({ toneMapped: false }), t => boardTexture(t.title, t.board))));
   structure.add(polarPanel(cf, eaveRadius(cf) - 2, 43.8, 31.6, 18.1, materials.black));
   for (const side of [-1, 1]) {
     const angle = cf + side * .78;
     const r = concourseInner(angle) - .6;
-    structure.add(polarPanel(angle, r, 12.4, 11, 6, new THREE.MeshBasicMaterial({ map: boardTexture("5525", "MAYDAY"), toneMapped: false })));
+    structure.add(polarPanel(angle, r, 12.4, 11, 6, themed(new THREE.MeshBasicMaterial({ toneMapped: false }), t => boardTexture(t.side[0], t.side[1]))));
     structure.add(polarPanel(angle, r + .2, 12.4, 11.6, 6.6, materials.black));
   }
 

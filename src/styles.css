@@ -128,6 +128,12 @@ kbd { min-width: 17px; height: 17px; display: inline-grid; place-items: center; 
 .guide-content[hidden] { display: none !important; }
 .setting-row { cursor: pointer; }
 .setting-row input[type="range"] { width: 48%; accent-color: #dfb766; }
+.setting-select { max-width: 50%; padding: 7px 8px; border: 1px solid rgba(223,183,102,.4); background: #11151a; color: #eeece6; font: inherit; font-size: 12px; }
+.theme-custom { display: grid; gap: 8px; padding: 4px 12px 12px; }
+.theme-custom[hidden] { display: none; }
+.theme-custom label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 10px; color: #aaa9a3; font-size: 11px; }
+.theme-custom input { min-width: 0; padding: 8px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); color: #f2f0e9; font: inherit; font-size: 13px; }
+.theme-custom input:focus { outline: 1px solid var(--gold); }
 .setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #dfb766; }
 .binding-list { display: grid; gap: 1px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.07); }
 .binding-row { min-height: 55px; display: flex; align-items: center; justify-content: space-between; gap: 13px; padding: 9px 11px; background: rgba(13,16,20,.91); }

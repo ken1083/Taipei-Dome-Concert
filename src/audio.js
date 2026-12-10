@@ -232,6 +232,11 @@ export class ArenaAudio {
     if (!listener.forwardX) listener.setOrientation(this.forward.x, this.forward.y, this.forward.z, camera.up.x, camera.up.y, camera.up.z);
   }
 
+  // Byte spectrum of the first audible channel, as filled by getLevels this frame (null when nothing plays).
+  spectrum() {
+    return this.channels.find(channel => !channel.element.paused && !channel.element.ended && !channel.element.muted)?.data || null;
+  }
+
   // Per-frame band levels (0..1) plus a kick-drum beat flag for the light show.
   getLevels(delta = 1 / 60) {
     const bins = { low: 0, mid: 0, high: 0, all: 0 };

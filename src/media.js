@@ -1,3 +1,5 @@
+import { THEMES, customTheme, applyTheme } from "./world/theme.js";
+
 const $ = selector => document.querySelector(selector);
 const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
 
@@ -636,6 +638,8 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     nowTitle.textContent = title;
     nowPlay.textContent = playing() ? "Ⅱ" : "▶";
     document.body.classList.toggle("media-playing", playing());
+    const musicOnly = !audioElement.paused && videoElement.paused && activeTrack >= 0;
+    stage.showNowPlaying($("#screen-now-playing").checked && musicOnly ? tracks[activeTrack].name : null);
     nowPlay.setAttribute("aria-label", playing() ? "暫停" : "播放");
     if ("mediaSession" in navigator) {
       navigator.mediaSession.playbackState = playing() ? "playing" : title ? "paused" : "none";
@@ -643,6 +647,24 @@ export function setupMediaUI(walker, audio, stage, crowd) {
     }
   };
   nowPlay.addEventListener("click", togglePlay);
+  $("#screen-now-playing").addEventListener("change", showNow);
+
+  // Venue theme (settings tab): the Mayday set by default, a neutral venue look, or the user's own words.
+  const themeSelect = $("#venue-theme");
+  const customFields = $("#theme-custom");
+  const updateTheme = () => {
+    const name = themeSelect.value;
+    customFields.hidden = name !== "custom";
+    applyTheme(name === "custom" ? customTheme($("#theme-title").value, $("#theme-subtitle").value) : THEMES[name]);
+  };
+  themeSelect.addEventListener("change", updateTheme);
+  let themeTimer = 0;
+  for (const input of [$("#theme-title"), $("#theme-subtitle")]) {
+    input.addEventListener("input", () => {
+      window.clearTimeout(themeTimer);
+      themeTimer = window.setTimeout(updateTheme, 250);
+    });
+  }
   $("#now-open").addEventListener("click", () => setPanelOpen(true));
   for (const element of [audioElement, videoElement]) {
     for (const type of ["play", "pause", "emptied", "loadedmetadata"]) element.addEventListener(type, showNow);

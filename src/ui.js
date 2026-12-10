@@ -107,7 +107,7 @@ export function setupUI(walker, audio) {
         return;
       }
       if (event.key === "Tab") {
-        const focusable = [...helpPanel.querySelectorAll("button:not([disabled]), input, [href], [tabindex]:not([tabindex='-1'])")].filter(element => !element.closest("[hidden]"));
+        const focusable = [...helpPanel.querySelectorAll("button:not([disabled]), input, select, [href], [tabindex]:not([tabindex='-1'])")].filter(element => !element.closest("[hidden]"));
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
         if (event.shiftKey && document.activeElement === first) {
