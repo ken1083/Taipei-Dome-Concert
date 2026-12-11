@@ -1,3 +1,7 @@
+import { paintRange } from "./media.js";
+
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 export function setupUI(walker, audio) {
   const intro = document.querySelector("#intro");
   const hud = document.querySelector("#hud");
@@ -57,6 +61,15 @@ export function setupUI(walker, audio) {
     }
   };
 
+  // Prompts follow the last input device, as console/PC games do: keyboard+mouse, gamepad or touch.
+  const setInput = mode => { if (document.body.dataset.input !== mode) document.body.dataset.input = mode; };
+  setInput(matchMedia("(pointer:coarse)").matches ? "touch" : "kbm");
+  window.addEventListener("keydown", () => setInput("kbm"), true);
+  window.addEventListener("pointerdown", event => setInput(event.pointerType === "touch" || event.pointerType === "pen" ? "touch" : "kbm"), true);
+  window.addEventListener("mousemove", event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 6) setInput("kbm"); }, true);
+  walker.onGamepadInput = () => setInput("pad");
+  const inputTab = () => ({ kbm: "keyboard", pad: "gamepad", touch: "touch" })[document.body.dataset.input];
+
   const selectHelpTab = name => {
     for (const tab of document.querySelectorAll("[data-help-tab]")) {
       const selected = tab.dataset.helpTab === name;
@@ -77,14 +90,21 @@ export function setupUI(walker, audio) {
     show();
     input.addEventListener("input", () => { walker.setSettings({ [key]: Number(input.value) }); show(); });
   };
+  // Styled sliders show their fill through --fill; media.js repaints the seek bars it moves itself.
+  const paintAll = () => document.querySelectorAll("input[type=range]").forEach(paintRange);
+  document.addEventListener("input", event => { if (event.target.type === "range") paintRange(event.target); });
   bindSensitivity("mouse-sensitivity", "mouseSensitivity");
   bindSensitivity("pad-sensitivity", "padSensitivity");
   const invertY = document.querySelector("#invert-y");
   invertY.checked = walker.settings.invertY;
   invertY.addEventListener("change", () => walker.setSettings({ invertY: invertY.checked }));
+  requestAnimationFrame(paintAll);
 
-  helpToggle.addEventListener("click", () => setHelpOpen(!helpLayer.classList.contains("open")));
-  document.querySelector("#control-note").addEventListener("click", () => setHelpOpen(true));
+  helpToggle.addEventListener("click", () => {
+    if (!helpLayer.classList.contains("open")) selectHelpTab(inputTab());
+    setHelpOpen(!helpLayer.classList.contains("open"));
+  });
+  document.querySelector("#control-note").addEventListener("click", () => { selectHelpTab(inputTab()); setHelpOpen(true); });
   helpClose.addEventListener("click", () => setHelpOpen(false));
   document.querySelector("#help-backdrop").addEventListener("click", () => setHelpOpen(false));
   for (const tab of document.querySelectorAll("[data-help-tab]")) {
@@ -136,7 +156,7 @@ export function setupUI(walker, audio) {
     }
     if (event.key.toLowerCase() === "h" || event.key === "?" || event.key === "F1") {
       event.preventDefault();
-      if (matchMedia("(pointer:coarse)").matches) selectHelpTab("touch");
+      selectHelpTab(inputTab());
       setHelpOpen(true);
     }
   });
@@ -222,7 +242,7 @@ export function setupUI(walker, audio) {
     }
   };
 
-  selectHelpTab(matchMedia("(pointer:coarse)").matches ? "touch" : "keyboard");
+  selectHelpTab(inputTab());
   const updatePadStatus = gamepad => {
     padStatus.textContent = gamepad ? "手柄已連接 · 操作已就緒" : "尚未偵測到手柄";
     padStatus.parentElement.classList.toggle("connected", Boolean(gamepad));
@@ -239,7 +259,7 @@ export function setupUI(walker, audio) {
 
   soundButton.addEventListener("click", async () => {
     const enabled = await audio.toggle();
-    soundButton.innerHTML = enabled ? "♫ <span>音效開</span>" : "♫ <span>音效</span>";
+    soundButton.innerHTML = `${icon(enabled ? "volume" : "volume-off")}<span>${enabled ? "音效開" : "音效"}</span>`;
     soundButton.setAttribute("aria-label", enabled ? "關閉環境音" : "開啟環境音");
   });
 

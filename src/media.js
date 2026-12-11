@@ -28,6 +28,10 @@ function parseVtt(text) {
   });
 }
 
+// Range fill for the styled sliders (WebKit has no progress pseudo-element).
+export const paintRange = input => input.style.setProperty("--fill", `${(input.value - input.min) / (input.max - input.min) * 100}%`);
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => {}) {
   const layer = $("#media-layer");
   const panel = $("#media-panel");
@@ -226,7 +230,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
         const handle = document.createElement("button");
         handle.type = "button";
         handle.className = "track-handle";
-        handle.textContent = "⋮⋮";
+        handle.innerHTML = icon("grip");
         handle.setAttribute("aria-label", `調整順序：${track.name}（上下鍵移動）`);
         handle.addEventListener("keydown", event => {
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -258,7 +262,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "track-remove";
-        remove.textContent = "×";
+        remove.innerHTML = icon("close");
         remove.setAttribute("aria-label", `從播放清單移除 ${track.name}`);
         remove.addEventListener("click", () => removeTrack(index));
         row.append(handle, button, remove);
@@ -277,6 +281,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     $("#audio-duration").textContent = valid ? formatTime(duration) : "0:00";
     $("#audio-seek").value = valid ? String(Math.round(audioElement.currentTime / duration * 1000)) : "0";
     $("#audio-seek").disabled = !valid;
+    paintRange($("#audio-seek"));
   };
   const updateVideoProgress = () => {
     const duration = videoElement.duration;
@@ -285,6 +290,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     $("#video-duration").textContent = valid ? formatTime(duration) : "0:00";
     $("#video-seek").value = valid ? String(Math.round(videoElement.currentTime / duration * 1000)) : "0";
     $("#video-seek").disabled = !valid;
+    paintRange($("#video-seek"));
   };
   const syncEnabled = () => $("#sync-audio").checked && Boolean(videoUrl);
   // Index of the track to play after the current one, or -1 when the playlist is done.
@@ -362,7 +368,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     const playing = !audioElement.paused;
     const button = $("#audio-play");
     button.disabled = activeTrack < 0;
-    button.innerHTML = playing ? "Ⅱ <span>暫停</span>" : "▶ <span>播放</span>";
+    button.innerHTML = `${icon(playing ? "pause" : "play")}<span>${playing ? "暫停" : "播放"}</span>`;
     button.setAttribute("aria-label", playing ? "暫停音樂" : "播放音樂");
     $("#audio-state").textContent = playing ? "正在播放" : activeTrack < 0 ? "選擇音訊檔案，建立播放清單" : "已載入 · 按播放開始";
     $("#audio-previous").disabled = activeTrack < 0;
@@ -478,7 +484,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const repeatLabels = { off: "循環關閉", all: "清單循環", one: "單曲循環" };
   const updateModeButtons = () => {
     const loop = $("#audio-loop");
-    loop.textContent = repeatMode === "one" ? "↻1" : "↻";
+    loop.innerHTML = icon("repeat") + (repeatMode === "one" ? "<b class=\"badge\">1</b>" : "");
     loop.setAttribute("aria-pressed", String(repeatMode !== "off"));
     loop.setAttribute("aria-label", `${repeatLabels[repeatMode]}（點擊切換）`);
     loop.title = repeatLabels[repeatMode];
@@ -571,7 +577,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "track-remove";
-      remove.textContent = "×";
+      remove.innerHTML = icon("close");
       remove.setAttribute("aria-label", `從影片清單移除 ${video.name}`);
       remove.addEventListener("click", () => removeVideo(index));
       row.append(button, remove);
@@ -663,11 +669,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   });
   videoElement.addEventListener("seeked", updateCaption);
   videoElement.addEventListener("play", () => {
-    $("#video-play").innerHTML = "Ⅱ <span>暫停影片</span>";
+    $("#video-play").innerHTML = `${icon("pause")}<span>暫停影片</span>`;
     $("#video-play").setAttribute("aria-label", "暫停舞台影片");
   });
   videoElement.addEventListener("pause", () => {
-    $("#video-play").innerHTML = "▶ <span>播放影片</span>";
+    $("#video-play").innerHTML = `${icon("play")}<span>播放影片</span>`;
     $("#video-play").setAttribute("aria-label", "播放舞台影片");
     if ($("#sync-audio").checked) audioElement.pause();
   });
@@ -868,7 +874,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     const title = !videoElement.paused || (activeTrack < 0 && videoUrl) ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
     nowChip.hidden = !title;
     nowTitle.textContent = title;
-    nowPlay.textContent = playing() ? "Ⅱ" : "▶";
+    nowPlay.innerHTML = icon(playing() ? "pause" : "play");
     document.body.classList.toggle("media-playing", playing());
     const musicOnly = !audioElement.paused && videoElement.paused && activeTrack >= 0;
     stage.showNowPlaying($("#screen-now-playing").checked && musicOnly ? tracks[activeTrack].name : null);

@@ -287,6 +287,7 @@ export class Walker {
     this.padPrevious = pad.buttons.map((_, index) => held(index));
 
     const axes = pad.axes || [];
+    if (this.padPrevious.some(Boolean) || axes.some(value => Math.abs(value) > .35)) this.onGamepadInput?.();
     if (walking && axes.length > 3) {
       // Squared response: fine aim near the centre, full turn speed at the rim.
       const curve = value => { const v = axisValue(value); return Math.sign(v) * v * v; };
