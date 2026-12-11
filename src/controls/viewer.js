@@ -1,0 +1,186 @@
+import * as THREE from "three";
+import { EYE, STATIONS, stageAreaAt, stationById } from "../world/stations.js";
+
+// Fixed-station viewer: the view turns 360 degrees everywhere; only on the stage can it also move.
+// Look follows the finger or mouse like a first-person game: drag right to look right, drag up to look up.
+const LOOK = .0034;          // radians per dragged pixel at sensitivity 1
+const KEY_LOOK = 1.7;        // radians per second for arrow keys
+const PAD_LOOK = 2.4;
+const WALK = 3.2;            // m/s on stage
+const STICK_RADIUS = 56;     // px the touch knob can travel
+const PAD = { start: 0, previous: 4, next: 5 };
+const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+const LOOK_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+export const DEFAULT_SETTINGS = { lookSensitivity: 1, invertY: false };
+
+const deadZone = value => {
+  if (!Number.isFinite(value) || Math.abs(value) < .16) return 0;
+  return Math.sign(value) * (Math.abs(value) - .16) / .84;
+};
+const buttonDown = (pad, index) => Boolean(pad?.buttons?.[index] && (pad.buttons[index].pressed || pad.buttons[index].value > .55));
+
+export class Viewer {
+  constructor(camera, canvas) {
+    this.camera = camera;
+    this.canvas = canvas;
+    this.camera.rotation.order = "YXZ";
+    this.settings = { ...DEFAULT_SETTINGS };
+    this.active = false;
+    this.inputPaused = false;
+    this.keys = new Set();
+    this.drag = null;
+    this.stick = null;     // { id, x, y, forward, side } while a thumb holds the stage stick
+    this.padPrevious = [];
+    this.gamepadId = null;
+    this.onGamepadChange = () => {};
+    this.onGamepadStart = () => {};
+    this.onCycle = () => {};
+    this.goTo("stage");
+
+    const stickElement = document.querySelector("#touch-stick");
+    const knob = stickElement?.querySelector(".touch-stick-knob");
+    const blocked = () => !this.active || this.inputPaused;
+    const editing = target => target instanceof HTMLElement && target.matches("input, textarea, select, [contenteditable='true']");
+
+    window.addEventListener("keydown", event => {
+      if (blocked() || editing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (MOVE_KEYS.has(event.code) || LOOK_KEYS.has(event.code)) {
+        event.preventDefault();
+        this.keys.add(event.code);
+      } else if ((event.code === "KeyQ" || event.code === "KeyE") && !event.repeat) {
+        this.onCycle(event.code === "KeyE" ? 1 : -1);
+      }
+    });
+    window.addEventListener("keyup", event => this.keys.delete(event.code));
+    window.addEventListener("blur", () => this.keys.clear());
+
+    // On the stage a thumb landing on the left part of the screen grabs a floating stick; anything else looks.
+    const inStickZone = x => this.station.id === "stage" && x < innerWidth * (innerHeight > innerWidth ? .5 : .4);
+    const setKnob = (dx, dy) => {
+      const length = Math.hypot(dx, dy);
+      const scale = length > STICK_RADIUS ? STICK_RADIUS / length : 1;
+      knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+      this.stick.forward = -dy * scale / STICK_RADIUS;
+      this.stick.side = dx * scale / STICK_RADIUS;
+    };
+    const releaseStick = () => {
+      this.stick = null;
+      knob.style.transform = stickElement.style.left = stickElement.style.top = "";
+      stickElement.classList.remove("active");
+    };
+    canvas.addEventListener("pointerdown", event => {
+      if (blocked()) return;
+      if (event.pointerType === "touch" && !this.stick && stickElement && inStickZone(event.clientX)) {
+        this.stick = { id: event.pointerId, x: event.clientX, y: event.clientY, forward: 0, side: 0 };
+        stickElement.style.left = `${event.clientX}px`;
+        stickElement.style.top = `${event.clientY}px`;
+        stickElement.classList.add("active");
+      } else if (!this.drag) {
+        this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      } else return;
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (this.stick?.id === event.pointerId) setKnob(event.clientX - this.stick.x, event.clientY - this.stick.y);
+      else if (this.drag?.id === event.pointerId) {
+        this.look(event.clientX - this.drag.x, event.clientY - this.drag.y);
+        this.drag.x = event.clientX;
+        this.drag.y = event.clientY;
+      }
+    });
+    const end = event => {
+      if (this.stick?.id === event.pointerId) releaseStick();
+      if (this.drag?.id === event.pointerId) this.drag = null;
+    };
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+
+    window.addEventListener("gamepadconnected", event => { this.gamepadId = event.gamepad.id; this.onGamepadChange(event.gamepad); });
+    window.addEventListener("gamepaddisconnected", event => {
+      if (event.gamepad.id !== this.gamepadId) return;
+      this.gamepadId = null;
+      this.onGamepadChange(null);
+    });
+  }
+
+  get stations() { return STATIONS; }
+
+  // Jump to a station and face its default direction; returns the station's label.
+  goTo(id) {
+    const station = stationById(id);
+    if (!station) return null;
+    this.station = station;
+    this.position = new THREE.Vector3(station.x, station.y, station.z);
+    this.feetY = station.y;
+    this.yaw = station.yaw;
+    this.pitch = station.pitch;
+    this.keys.clear();
+    this.apply();
+    return station.label;
+  }
+
+  look(dx, dy) {
+    if (this.inputPaused) return;
+    const k = LOOK * this.settings.lookSensitivity;
+    this.yaw -= dx * k;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k * (this.settings.invertY ? -1 : 1), -1.2, 1.3);
+    this.apply();
+  }
+
+  setSettings(changes) { this.settings = { ...this.settings, ...changes }; }
+
+  activate() { this.active = true; }
+  deactivate() { this.active = false; this.keys.clear(); this.drag = null; }
+
+  apply() {
+    this.camera.position.set(this.position.x, this.feetY + EYE, this.position.z);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+  }
+
+  update(delta) {
+    const pad = this.readGamepad();
+    if (!this.active || this.inputPaused) return;
+    const key = code => (this.keys.has(code) ? 1 : 0);
+    const turn = (key("ArrowRight") - key("ArrowLeft")) * KEY_LOOK + (pad ? pad.lookX * PAD_LOOK : 0);
+    const tilt = (key("ArrowDown") - key("ArrowUp")) * KEY_LOOK + (pad ? pad.lookY * PAD_LOOK : 0);
+    if (turn || tilt) this.look(turn * delta / LOOK, tilt * delta / LOOK);
+    if (this.station.id !== "stage") return;
+    let forward = key("KeyW") - key("KeyS") + (this.stick?.forward || 0) + (pad?.forward || 0);
+    let side = key("KeyD") - key("KeyA") + (this.stick?.side || 0) + (pad?.side || 0);
+    const length = Math.hypot(forward, side);
+    if (length > 1) { forward /= length; side /= length; }
+    if (length > .01) {
+      const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+      const dx = (-sin * forward + cos * side) * WALK * delta;
+      const dz = (-cos * forward - sin * side) * WALK * delta;
+      const { x, z } = this.position;
+      // Slide along the stage edge: try the full step, then each axis alone.
+      if (stageAreaAt(x + dx, z + dz)) this.position.set(x + dx, 0, z + dz);
+      else if (stageAreaAt(x + dx, z)) this.position.x = x + dx;
+      else if (stageAreaAt(x, z + dz)) this.position.z = z + dz;
+    }
+    // Ease the eye between the 2.2 m deck and the 1.6 m runway instead of stepping.
+    const target = stageAreaAt(this.position.x, this.position.z)?.y ?? this.feetY;
+    this.feetY += (target - this.feetY) * Math.min(1, delta * 6);
+    this.apply();
+  }
+
+  readGamepad() {
+    if (!navigator.getGamepads) return null;
+    const pad = [...navigator.getGamepads()].find(candidate => candidate?.connected && candidate.mapping === "standard");
+    if (!pad) return null;
+    const pressed = index => buttonDown(pad, index) && !this.padPrevious[index];
+    const axes = pad.axes.slice(0, 4).map(deadZone);
+    if (pressed(PAD.start) && !this.active) this.onGamepadStart();
+    if (this.active && !this.inputPaused) {
+      if (pressed(PAD.previous)) this.onCycle(-1);
+      if (pressed(PAD.next)) this.onCycle(1);
+    }
+    this.padPrevious = pad.buttons.map((_, index) => buttonDown(pad, index));
+    if (this.padPrevious.some(Boolean) || axes.some(Boolean)) this.onGamepadInput?.();
+    const curve = value => Math.sign(value) * value * value;
+    return { side: axes[0], forward: -axes[1], lookX: curve(axes[2]), lookY: curve(axes[3]) }; // look() applies sensitivity and invert
+  }
+}

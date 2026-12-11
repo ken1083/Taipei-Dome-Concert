@@ -117,6 +117,7 @@ export function buildSeating(scene) {
   const models = seatModels();
   const matrices = [];
   const colors = [];
+  const audience = []; // x, y, z of every sold seat, for the crowd and light sticks
   const aisleMatrices = [];
   const platformGeometries = [];
   const riserGeometries = [];
@@ -144,6 +145,7 @@ export function buildSeating(scene) {
           colors.push(palette.covered);
           return;
         }
+        audience.push(x, y, z);
         // Mostly white with scattered grey and black, denser in soft drifts (about 55 / 25 / 13 / 7 %).
         const n = mosaic(angle * 80, j, seed) + (Math.random() - .5) * .5;
         colors.push(n > .78 ? palette.black : n > .68 ? palette.grey : n > .55 ? palette.light : palette.white);
@@ -203,5 +205,5 @@ export function buildSeating(scene) {
   scene.add(aisleSteps);
 
   // The walker ray-casts down every frame; one stadium-wide mesh made that ~1.7 ms, so it gets small invisible chunks.
-  return { seatCount: matrices.length, walkables: [...chunkForRaycast(platformMesh.geometry, 16), aisleSteps] };
+  return { seatCount: matrices.length, audience: new Float32Array(audience), walkables: [...chunkForRaycast(platformMesh.geometry, 16), aisleSteps] };
 }

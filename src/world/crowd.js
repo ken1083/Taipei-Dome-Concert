@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { STAGE_SHIFT, fieldRadius } from "./layout.js";
+import { STAGE_SHIFT, STAGE_TARGET, fieldRadius } from "./layout.js";
+import { STATIONS } from "./stations.js";
+import { buildLightSticks } from "./lightsticks.js";
 
 function randomSource(seed) {
   let state = seed >>> 0;
@@ -35,7 +37,21 @@ function makePersonGeometry(lowDetail = false) {
   return merged;
 }
 
-export function buildCrowd(scene) {
+// Nobody stands where a viewing station puts the camera.
+const clearOfStations = (x, z, y) => !STATIONS.some(s => Math.abs(s.y - y) < 1.5 && Math.hypot(s.x - x, s.z - z) < .75);
+
+// Stand people are seen from tens of metres away: a 32-triangle figure (legs, torso, head) is enough.
+function makeStandPersonGeometry() {
+  const legs = new THREE.BoxGeometry(.3, .8, .2).translate(0, .4, 0);
+  const torso = new THREE.BoxGeometry(.42, .62, .24).translate(0, 1.11, 0);
+  const head = new THREE.OctahedronGeometry(.13).translate(0, 1.55, 0);
+  const merged = mergeGeometries([legs.toNonIndexed(), torso.toNonIndexed(), head], false);
+  [legs, torso, head].forEach(g => g.dispose());
+  return merged;
+}
+
+// audience: x, y, z of every sold seat (from seating.js). The whole house is full and every person holds a stick.
+export function buildCrowd(scene, audience) {
   const random = randomSource(530942);
   const people = [];
   // Concert floor: from the stage lip to the home-plate end, clear of the runway and STAGE B.
@@ -51,6 +67,7 @@ export function buildCrowd(scene) {
       if (Math.abs(xx) < 7.5 && zz > 25 && zz < 35) continue;
       // Floor seating blocks: lengthwise aisles and one cross aisle, as in the show photos.
       if ([18, 40].some(ax => Math.abs(Math.abs(xx) - ax) < .9) || Math.abs(zz - 20) < 1.1) continue;
+      if (!clearOfStations(xx, zz + STAGE_SHIFT, 0)) continue;
       people.push({ x: xx, z: zz + STAGE_SHIFT, scale: .82 + random() * .42, hue: random() });
     }
   }
@@ -110,71 +127,40 @@ export function buildCrowd(scene) {
     }
   }
 
-  let reactiveScale = .45;
-  const showColors = ["#7fe6ff", "#ff5fa8", "#ffd36b", "#a77bff", "#6dffb8", "#ffffff"];
-  const currentColor = new THREE.Color(showColors[0]);
-  const previousColor = currentColor.clone();
-  let showIndex = 0;
-  let beatTime = -10;
-  const sticks = [];
-  for (let i = 0; i < people.length; i += 3) {
-    const p = people[i];
-    if (random() > .88) continue;
-    sticks.push({ x: p.x + (random() - .5) * .35, z: p.z, distance: Math.hypot(p.x, p.z - STAGE_SHIFT + 46), color: random(), phase: random(), scale: .84 + random() * .5 });
+  // Stands: one simple figure per sold seat, facing the stage, in the dark outfit colours of the floor.
+  const standPositions = [];
+  for (let i = 0; i < audience.length; i += 3) {
+    if (clearOfStations(audience[i], audience[i + 2], audience[i + 1])) standPositions.push(audience[i], audience[i + 1], audience[i + 2]);
   }
-  // The official 5525 stick: a thick white tube, about 25 cm long.
-  const stickGeometry = new THREE.CylinderGeometry(.022, .022, .26, 6, 1);
-  // Unlit so per-instance colour is the glow itself; values above 1 feed the bloom pass.
-  const stickMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
-  const lightSticks = new THREE.InstancedMesh(stickGeometry, stickMaterial, sticks.length);
-  const colors = ["#9fe4ff", "#b8ecff", "#8fd8ff"];
-  for (let i = 0; i < sticks.length; i += 1) {
-    const stick = sticks[i];
-    dummy.position.set(stick.x, 1.6, stick.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(stick.scale);
+  const standCount = standPositions.length / 3;
+  const stands = new THREE.InstancedMesh(makeStandPersonGeometry(), new THREE.MeshLambertMaterial({ color: "#5c5c66" }), standCount);
+  for (let i = 0; i < standCount; i += 1) {
+    const x = standPositions[i * 3], y = standPositions[i * 3 + 1], z = standPositions[i * 3 + 2];
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, Math.atan2(x - STAGE_TARGET.x, z - STAGE_TARGET.z), 0);
+    dummy.scale.set(.9 + random() * .2, .88 + random() * .2, 1);
     dummy.updateMatrix();
-    lightSticks.setMatrixAt(i, dummy.matrix);
-    color.set(colors[Math.floor(stick.color * colors.length)]);
-    lightSticks.setColorAt(i, color);
+    stands.setMatrixAt(i, dummy.matrix);
+    stands.setColorAt(i, color.set(outfits[Math.floor(random() * outfits.length)]));
   }
-  lightSticks.instanceMatrix.needsUpdate = true;
-  if (lightSticks.instanceColor) lightSticks.instanceColor.needsUpdate = true;
-  scene.add(lightSticks);
+  stands.frustumCulled = false;
+  scene.add(stands);
+
+  // Light sticks: one per person, held about 1.6 m up (floor people scale with their height).
+  const holders = new Float32Array(people.length * 3 + standPositions.length);
+  people.forEach((p, i) => holders.set([p.x + (random() - .5) * .35, 1.6 * p.scale / 1.03, p.z], i * 3));
+  for (let i = 0; i < standCount; i += 1) {
+    holders.set([standPositions[i * 3] + (random() - .5) * .3, standPositions[i * 3 + 1] + 1.55, standPositions[i * 3 + 2]], (people.length + i) * 3);
+  }
+  const lightSticks = buildLightSticks(scene, holders, random);
+
   return {
-    count: people.length,
+    count: people.length + standCount,
     lightSticks,
-    setReactiveScale(value) { reactiveScale = Math.max(0, Math.min(1, value)); },
-    animate(time, { energy = 0, beat = false } = {}, camera) {
+    setReactiveScale: lightSticks.setReactiveScale,
+    animate(time, levels, camera) {
       if (camera) splitDetail(camera);
-      const response = energy * reactiveScale;
-      const synced = reactiveScale > 0 && energy > .02;
-      if (beat && synced) {
-        previousColor.copy(currentColor);
-        currentColor.set(showColors[(showIndex = (showIndex + 1) % showColors.length)]);
-        beatTime = time;
-      }
-      // Each beat ripples a new colour outward from the stage, like centrally controlled light sticks.
-      const front = (time - beatTime) * 38;
-      const glow = 1.3 + response * 1.2 + Math.max(0, 1 - (time - beatTime) * 3) * reactiveScale;
-      for (let i = 0; i < sticks.length; i += 1) {
-        const stick = sticks[i];
-        const wave = time * 2.1 + stick.phase * Math.PI * 2;
-        dummy.position.set(stick.x, 1.6 + (.12 + response * .15) * Math.sin(wave), stick.z);
-        dummy.rotation.set(.08 * Math.sin(wave * .7), 0, (.3 + response * .2) * Math.sin(wave));
-        dummy.scale.setScalar(stick.scale);
-        dummy.updateMatrix();
-        lightSticks.setMatrixAt(i, dummy.matrix);
-        if (synced) {
-          color.copy(stick.distance < front ? currentColor : previousColor);
-        } else {
-          // Idle: centrally controlled sticks hold one cyan, with a slow breathing wave across the floor.
-          color.set(colors[Math.floor(stick.color * colors.length)]).multiplyScalar(.8 + .2 * Math.sin(time * 1.4 - stick.distance * .08));
-        }
-        lightSticks.setColorAt(i, color.multiplyScalar(glow));
-      }
-      lightSticks.instanceMatrix.needsUpdate = true;
-      lightSticks.instanceColor.needsUpdate = true;
+      lightSticks.animate(time, levels);
     }
   };
 }

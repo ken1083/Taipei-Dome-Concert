@@ -128,8 +128,10 @@ function redCar(group, x, z) {
 export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const stage = new THREE.Group();
   const colliders = [];
-  const deckMat = new THREE.MeshStandardMaterial({ color: "#0e1013", roughness: .28, metalness: .4 });
-  const trussMat = new THREE.MeshStandardMaterial({ color: "#2b2e31", roughness: .4, metalness: .8 });
+  // Matte: any gloss mirrors the FOH follow spot, skimming the runway, straight into the stage view.
+  const deckMat = new THREE.MeshStandardMaterial({ color: "#0e1013", roughness: .92, metalness: 0 });
+  // Brushed, not polished: at .4 roughness the FOH roof mirrored the stage wash into a white blot over the stage.
+  const trussMat = new THREE.MeshStandardMaterial({ color: "#2b2e31", roughness: .78, metalness: .35 });
 
   const addDeck = (width, height, depth, x, z) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), deckMat);
@@ -374,10 +376,11 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   }
   // Follow spots on the FOH tower onto the main stage and STAGE B.
   for (const [x, tz] of [[-4, -41], [4, B_STAGE.z]]) {
-    const spot = new THREE.SpotLight("#fff6e6", 700, 140, Math.PI / 60, .4, 1);
+    // A third of the old output: at 900 the pool on the runway blew out the view from the stage and rock zone.
+    const spot = new THREE.SpotLight("#fff6e6", 240, 140, Math.PI / 60, .4, 1);
     spot.position.set(x, 6.6, 30);
     spot.target.position.set(0, DECK.height, tz);
-    fixtures.push({ light: spot, baseIntensity: 900 });
+    fixtures.push({ light: spot, baseIntensity: 300 });
     scene.add(spot, spot.target);
   }
   // Wash lights thrown up onto the roof lattice: in the show photos the whole roof glows blue-purple.

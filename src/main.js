@@ -8,12 +8,10 @@ import { buildRoof } from "./world/roof.js";
 import { buildStage } from "./world/stage.js";
 import { buildCrowd } from "./world/crowd.js";
 import { buildStairs } from "./world/stairs.js";
-import { Walker } from "./controls/walker.js";
-import { setupTouchControls } from "./controls/touch.js";
+import { Viewer } from "./controls/viewer.js";
 import { ArenaAudio } from "./audio.js";
 import { setupMediaUI } from "./media.js";
 import { setupUI } from "./ui.js";
-import { PanoramaView } from "./panorama.js";
 import { STAGE_SHIFT } from "./world/layout.js";
 
 const canvas = document.querySelector("#scene");
@@ -77,7 +75,9 @@ const fillLight = new THREE.DirectionalLight("#8ec7e4", .05);
 fillLight.position.set(40, 35, -30);
 scene.add(fillLight);
 
-const { walkables, colliders } = buildDome(scene);
+// Walkable and collider lists are left over from the free-roam version; the fixed-station viewer ignores them.
+const walkables = [];
+const { seating } = buildDome(scene);
 buildStairs(scene, walkables);
 const roof = buildRoof(scene);
 const climbables = [];
@@ -86,24 +86,18 @@ stageRoot.position.z = STAGE_SHIFT;
 scene.add(stageRoot);
 const stage = buildStage(stageRoot, walkables, climbables, roof.lattice);
 stageRoot.updateMatrixWorld(true);
-for (const collider of stage.colliders) {
-  collider.minZ += STAGE_SHIFT;
-  collider.maxZ += STAGE_SHIFT;
-}
 const { beams } = stage;
-colliders.push(...stage.colliders);
-const crowd = buildCrowd(scene);
+const crowd = buildCrowd(scene, seating.audience);
 
-const walker = new Walker(camera, canvas, walkables, colliders, climbables);
-setupTouchControls(walker, canvas);
-const panorama = new PanoramaView(renderer, scene);
+const walker = new Viewer(camera, canvas);
 const audio = new ArenaAudio();
 setupMediaUI(walker, audio, stage, crowd, on => { cinema = on; fitFov(); });
 setupUI(walker, audio);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), .85, .55, .72);
+// Threshold 1: only emitters pushed past white (sticks, lamps, lasers) glow; LED screens and reflections stay crisp.
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), .7, .45, 1);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -125,8 +119,7 @@ function frame() {
   houseLight.intensity = .65 - .25 * stage.showLevel();
   stage.drawNowPlaying(audio.spectrum(), elapsed);
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
-  if (walker.fixedCamera) panorama.render(camera, now);
-  else composer.render(delta);
+  composer.render(delta);
   requestAnimationFrame(frame);
 }
 frame();
@@ -136,7 +129,6 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(window.innerWidth, window.innerHeight);
-  panorama.setSize();
 });
 
 window.addEventListener("error", event => {

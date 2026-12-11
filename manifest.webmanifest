@@ -1,0 +1,9 @@
+{
+  "name": "大巨蛋 · 場館影音播放器",
+  "short_name": "大巨蛋播放器",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#06080c",
+  "theme_color": "#06080c"
+}

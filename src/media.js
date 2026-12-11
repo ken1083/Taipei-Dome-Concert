@@ -84,8 +84,6 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     walker.inputPaused = open;
     if (open) {
       walker.keys.clear();
-      walker.jumpRequested = false;
-      if (walker.locked) document.exitPointerLock();
       close.focus();
     } else {
       toggle.focus();
@@ -103,12 +101,9 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const enterCinema = () => {
     if (!$("#intro").classList.contains("hidden")) $("#enter").click();
     if (layer.classList.contains("open")) setPanelOpen(false);
-    if (walker.fixedCamera) walker.setFixedCamera(false);
-    if (walker.locked) document.exitPointerLock();
-    walker.teleport("cinema");
-    $("#location").textContent = "觀影位置";
-    for (const item of document.querySelectorAll("[data-view]")) item.classList.remove("active");
-    walker.keys.clear();
+    walker.goTo("best");
+    $("#location").textContent = "最佳觀影位";
+    for (const item of document.querySelectorAll("[data-station]")) item.classList.toggle("active", item.dataset.station === "best");
     walker.inputPaused = true;
     cinema = true;
     document.body.classList.add("cinema");
@@ -888,6 +883,17 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   $("#screen-now-playing").addEventListener("change", showNow);
 
   // Venue theme (settings tab): the Mayday set by default, a neutral venue look, or the user's own words.
+  // Light sticks: mode for the whole house; the colour picker shows for the modes that use it.
+  const stickMode = $("#stick-mode");
+  const stickColor = $("#stick-color");
+  const syncSticks = () => {
+    crowd.lightSticks.setMode(stickMode.value);
+    crowd.lightSticks.setColor(stickColor.value);
+    $("#stick-color-row").hidden = !["solid", "sections", "sparkle", "wave"].includes(stickMode.value);
+  };
+  stickMode.addEventListener("change", syncSticks);
+  stickColor.addEventListener("input", syncSticks);
+  syncSticks();
   const themeSelect = $("#venue-theme");
   const customFields = $("#theme-custom");
   const updateTheme = () => {
@@ -913,7 +919,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* action not supported */ }
     }
   }
-  // P play/pause, [ and ] previous/next (Space is jump, so it stays free for the walker).
+  // P play/pause, [ and ] previous/next (Space stays free).
   document.addEventListener("keydown", event => {
     if (layer.classList.contains("open") || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
