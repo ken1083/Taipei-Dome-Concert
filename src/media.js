@@ -39,7 +39,9 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const urls = new Set();
   const tracks = [];
   let activeTrack = -1;
-  let videoUrl = null;
+  let videoUrl = null; // the loaded video's URL (videos[activeVideo].url)
+  const videos = [];
+  let activeVideo = -1;
   let musicConnected = false;
   let videoConnected = false;
   let repeatMode = "off"; // off | all | one
@@ -63,7 +65,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (url && urls.delete(url)) URL.revokeObjectURL(url);
   };
   const updateClearButton = () => {
-    $("#media-clear").disabled = tracks.length === 0 && !videoUrl && cues.length === 0;
+    $("#media-clear").disabled = tracks.length === 0 && videos.length === 0 && cues.length === 0;
   };
   const updateSyncAvailability = () => {
     $("#sync-audio").disabled = activeTrack < 0 || !videoUrl;
@@ -539,32 +541,107 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     caption.hidden = !cue;
   };
   $("#video-choose").addEventListener("click", () => $("#video-file").click());
-  const setVideoFile = file => {
-    if (!file.size || (file.type && !file.type.startsWith("video/"))) {
-      setStatus("選擇的檔案不是可辨識的影片檔；目前已載入的影片仍保留。", "error");
-      return;
+  // Video playlist: same row layout as the music list; each file keeps its own temporary URL until removed or cleared.
+  const renderVideos = () => {
+    const list = $("#video-list");
+    list.replaceChildren();
+    $("#video-count").textContent = `${videos.length} 部`;
+    if (!videos.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-list";
+      empty.textContent = "尚未新增影片";
+      list.append(empty);
     }
+    videos.forEach((video, index) => {
+      const row = document.createElement("div");
+      row.className = "track-item";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "track-row";
+      button.classList.toggle("active", index === activeVideo);
+      button.setAttribute("aria-pressed", String(index === activeVideo));
+      const number = document.createElement("span");
+      number.className = "track-number";
+      number.textContent = String(index + 1).padStart(2, "0");
+      const name = document.createElement("span");
+      name.className = "track-title";
+      name.textContent = video.name;
+      button.append(number, name);
+      button.addEventListener("click", () => loadVideo(index, true));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "track-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `從影片清單移除 ${video.name}`);
+      remove.addEventListener("click", () => removeVideo(index));
+      row.append(button, remove);
+      list.append(row);
+    });
+    $("#video-previous").disabled = $("#video-next").disabled = videos.length < 2;
+    updateSyncAvailability();
+    updateClearButton();
+  };
+  const loadVideo = (index, play = false) => {
+    activeVideo = (index + videos.length) % videos.length;
+    videoElement.pause();
+    stage.clearVideo();
+    videoUrl = videos[activeVideo].url;
+    videoElement.src = videoUrl;
+    videoElement.load();
+    $("#video-name").textContent = videos[activeVideo].name;
+    $("#video-state").textContent = "正在讀取影片資訊…";
+    $("#video-play").disabled = true;
+    updateVideoProgress();
+    renderVideos();
+    setStatus("正在於本機準備舞台影片…");
+    if (play) playVideo();
+  };
+  const unloadVideo = () => {
     videoElement.pause();
     stage.clearVideo();
     videoElement.removeAttribute("src");
     videoElement.load();
-    releaseUrl(videoUrl);
-    videoUrl = makeUrl(file);
-    videoElement.src = videoUrl;
-    videoElement.load();
-    updateSyncAvailability();
-    $("#video-name").textContent = file.name;
-    $("#video-state").textContent = "正在讀取影片資訊…";
+    videoUrl = null;
+    activeVideo = -1;
+    $("#video-name").textContent = "尚未選擇影片";
+    $("#video-state").textContent = "支援狀況由目前瀏覽器與裝置決定";
     $("#video-play").disabled = true;
+    $("#media-caption").hidden = true;
+    if ($("#sync-audio").checked) {
+      $("#sync-audio").checked = false;
+      videoElement.muted = false;
+    }
     updateVideoProgress();
-    updateClearButton();
-    setStatus("正在於本機準備舞台影片…");
+  };
+  const removeVideo = index => {
+    const wasPlaying = !videoElement.paused;
+    const [removed] = videos.splice(index, 1);
+    releaseUrl(removed.url);
+    if (index === activeVideo) {
+      activeVideo = -1;
+      if (videos.length) loadVideo(Math.min(index, videos.length - 1), wasPlaying);
+      else unloadVideo();
+    } else if (index < activeVideo) {
+      activeVideo -= 1;
+    }
+    renderVideos();
+    setStatus(`已從影片清單移除：${removed.name}`, "ready");
+  };
+  const addVideoFiles = files => {
+    const accepted = files.filter(file => file.size > 0 && (!file.type || file.type.startsWith("video/")));
+    for (const file of accepted) videos.push({ name: file.name, url: makeUrl(file) });
+    if (activeVideo < 0 && videos.length) loadVideo(0);
+    renderVideos();
+    if (accepted.length < files.length) setStatus(`${accepted.length} 部已加入；${files.length - accepted.length} 個檔案不是可辨識的影片檔。`, "error");
+    else if (accepted.length && activeVideo >= 0 && videos.length > 1) setStatus(`已加入 ${accepted.length} 部影片。`, "ready");
   };
   $("#video-file").addEventListener("change", event => {
-    const file = event.target.files[0];
+    const files = [...event.target.files];
     event.target.value = "";
-    if (file) setVideoFile(file);
+    if (files.length) addVideoFiles(files);
   });
+  $("#video-previous").addEventListener("click", () => loadVideo(activeVideo - 1, true));
+  $("#video-next").addEventListener("click", () => loadVideo(activeVideo + 1, true));
   videoElement.addEventListener("loadedmetadata", () => {
     setVideoTarget();
     updateVideoProgress();
@@ -595,8 +672,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if ($("#sync-audio").checked) audioElement.pause();
   });
   videoElement.addEventListener("ended", () => {
+    // Looping a single video never reaches "ended"; otherwise play on through the list.
+    if (activeVideo + 1 < videos.length) { loadVideo(activeVideo + 1, true); return; }
     if ($("#sync-audio").checked) audioElement.pause();
-    setStatus("舞台影片已播放完畢。", "ready");
+    setStatus("影片清單已播放完畢。", "ready");
   });
   videoElement.addEventListener("error", () => {
     if (!videoUrl) return;
@@ -685,12 +764,12 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     document.body.classList.remove("dropping");
     const files = [...event.dataTransfer.files];
     const audioFiles = files.filter(file => isAudio(file) && !isVideo(file));
-    const videoFile = files.find(isVideo);
+    const videoFiles = files.filter(isVideo);
     const captionFile = files.find(isCaption);
     if (audioFiles.length) addAudioFiles(audioFiles);
-    if (videoFile) setVideoFile(videoFile);
+    if (videoFiles.length) addVideoFiles(videoFiles);
     if (captionFile) loadCaptions(captionFile);
-    if (!audioFiles.length && !videoFile && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .vtt 字幕。", "error");
+    if (!audioFiles.length && !videoFiles.length && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .vtt 字幕。", "error");
     else showNow();
   });
 
@@ -731,11 +810,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     activeTrack = -1;
     audioElement.removeAttribute("src");
     audioElement.load();
-    stage.clearVideo();
-    videoElement.removeAttribute("src");
-    videoElement.load();
-    releaseUrl(videoUrl);
-    videoUrl = null;
+    unloadVideo();
+    for (const video of videos) releaseUrl(video.url);
+    videos.length = 0;
+    renderVideos();
     cues = [];
     $("#audio-name").textContent = "尚未選擇曲目";
     $("#audio-state").textContent = "選擇音訊檔案，建立播放清單";
@@ -778,6 +856,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     else if (videoUrl) playVideo();
   };
   const nextTrack = direction => {
+    // Media keys move through whichever list is playing: videos when a video plays on its own.
+    if (videos.length && (activeTrack < 0 || (!videoElement.paused && !syncEnabled()))) {
+      $(direction > 0 ? "#video-next" : "#video-previous").click();
+      return;
+    }
     if (activeTrack < 0) return;
     $(direction > 0 ? "#audio-next" : "#audio-previous").click();
   };
@@ -847,6 +930,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   selectTab("audio");
   updateModeButtons();
   renderTracks();
+  renderVideos();
   updateAudioButton();
   updateVideoProgress();
   setStatus("媒體只在你點擊播放後開始。", "info");

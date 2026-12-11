@@ -181,15 +181,16 @@
             <div class="lighting-control"><label><input id="light-reactive" type="checkbox" checked><span><strong>讓舞台燈光隨音樂律動</strong><small>可關閉節奏反應，減少動態光效</small></span></label><input id="light-response" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="音樂燈光反應強度"></div>
           </section>
           <section class="media-content" id="media-video" role="tabpanel" aria-labelledby="media-tab-video" data-media-content="video" hidden>
-            <button id="video-choose" class="media-pick" type="button"><span class="pick-icon" aria-hidden="true">＋</span><span><strong>選擇本地影片</strong><small>影片會顯示在舞台 LED 螢幕上</small></span></button>
-            <input id="video-file" class="visually-hidden" type="file" accept="video/*" aria-label="選擇本地影片檔案">
+            <button id="video-choose" class="media-pick" type="button"><span class="pick-icon" aria-hidden="true">＋</span><span><strong>新增本地影片</strong><small>可一次選擇多部，依序投到舞台 LED 螢幕</small></span></button>
+            <input id="video-file" class="visually-hidden" type="file" accept="video/*" multiple aria-label="選擇本地影片檔案">
+            <div class="track-list-wrap"><div class="media-section-title"><strong>影片清單</strong><span id="video-count">0 部</span></div><div class="track-list" id="video-list"><p class="empty-list">尚未新增影片</p></div></div>
             <div class="video-preview-card"><div class="video-preview-icon" aria-hidden="true">▶</div><div><strong id="video-name">尚未選擇影片</strong><small id="video-state">支援狀況由目前瀏覽器與裝置決定</small></div></div>
             <label class="screen-target-label" for="video-target">播放到</label>
             <select id="video-target" class="screen-target"><option value="all">主螢幕和側螢幕</option><option value="main">僅主螢幕</option><option value="side">僅側螢幕</option></select>
             <label class="sync-option"><input id="sync-audio" type="checkbox"><span><strong>同步目前音樂曲目</strong><small>勾選後，音樂與影片會一起播放和跳轉</small></span></label>
             <div class="media-player video-player">
               <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>
-              <div class="transport-row"><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled>▶ <span>播放影片</span></button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false">↻</button></div>
+              <div class="transport-row"><button id="video-previous" class="transport-button" type="button" aria-label="上一部影片" disabled>⏮</button><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled>▶ <span>播放影片</span></button><button id="video-next" class="transport-button" type="button" aria-label="下一部影片" disabled>⏭</button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false">↻</button></div>
             </div>
             <button class="cinema-button media-cinema" type="button" data-cinema><span aria-hidden="true">▭</span>觀影模式：坐到最佳位置看大螢幕<kbd>T</kbd></button>
             <div class="volume-grid video-volumes"><label><span>影片音量</span><input id="stage-volume" type="range" min="0" max="1" step="0.01" value="0.82"><output id="stage-volume-value">82%</output></label></div>
