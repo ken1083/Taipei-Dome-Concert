@@ -30,7 +30,7 @@ function parseVtt(text) {
 
 // Range fill for the styled sliders (WebKit has no progress pseudo-element).
 export const paintRange = input => input.style.setProperty("--fill", `${(input.value - input.min) / (input.max - input.min) * 100}%`);
-const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+export const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => {}) {
   const layer = $("#media-layer");

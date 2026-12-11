@@ -1,6 +1,4 @@
-import { paintRange } from "./media.js";
-
-const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+import { paintRange, icon } from "./media.js";
 
 export function setupUI(walker, audio) {
   const intro = document.querySelector("#intro");
@@ -69,6 +67,8 @@ export function setupUI(walker, audio) {
   window.addEventListener("mousemove", event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 6) setInput("kbm"); }, true);
   walker.onGamepadInput = () => setInput("pad");
   const inputTab = () => ({ kbm: "keyboard", pad: "gamepad", touch: "touch" })[document.body.dataset.input];
+  // Opening the guide shows the current device's tab, but stays on 設定 if that is where the user left it.
+  const showInputTab = () => { if (document.querySelector('[data-help-tab="settings"]').getAttribute("aria-selected") !== "true") selectHelpTab(inputTab()); };
 
   const selectHelpTab = name => {
     for (const tab of document.querySelectorAll("[data-help-tab]")) {
@@ -101,10 +101,10 @@ export function setupUI(walker, audio) {
   requestAnimationFrame(paintAll);
 
   helpToggle.addEventListener("click", () => {
-    if (!helpLayer.classList.contains("open")) selectHelpTab(inputTab());
+    if (!helpLayer.classList.contains("open")) showInputTab();
     setHelpOpen(!helpLayer.classList.contains("open"));
   });
-  document.querySelector("#control-note").addEventListener("click", () => { selectHelpTab(inputTab()); setHelpOpen(true); });
+  document.querySelector("#control-note").addEventListener("click", () => { showInputTab(); setHelpOpen(true); });
   helpClose.addEventListener("click", () => setHelpOpen(false));
   document.querySelector("#help-backdrop").addEventListener("click", () => setHelpOpen(false));
   for (const tab of document.querySelectorAll("[data-help-tab]")) {
@@ -156,7 +156,7 @@ export function setupUI(walker, audio) {
     }
     if (event.key.toLowerCase() === "h" || event.key === "?" || event.key === "F1") {
       event.preventDefault();
-      selectHelpTab(inputTab());
+      showInputTab();
       setHelpOpen(true);
     }
   });
