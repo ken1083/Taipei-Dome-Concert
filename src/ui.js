@@ -25,6 +25,7 @@ export function setupUI(walker, audio) {
   const setHudOpen = open => {
     hud.classList.toggle("open", open);
     hudToggle.setAttribute("aria-expanded", String(open));
+    if (open) walker.releasePointer();
   };
   hudToggle.addEventListener("click", () => setHudOpen(!hud.classList.contains("open")));
   canvas.addEventListener("pointerdown", () => { if (hud.classList.contains("open")) setHudOpen(false); });
@@ -156,6 +157,8 @@ export function setupUI(walker, audio) {
       setHudOpen(!hud.classList.contains("open"));
       return;
     }
+    if (event.code === "KeyF" && !fullscreen.hidden) { fullscreen.click(); return; }
+    if (event.code === "KeyN") { soundButton.click(); return; }
     if (event.key.toLowerCase() === "h" || event.key === "?" || event.key === "F1") {
       event.preventDefault();
       showInputTab();
@@ -208,7 +211,7 @@ export function setupUI(walker, audio) {
 
   soundButton.addEventListener("click", async () => {
     const enabled = await audio.toggle();
-    soundButton.innerHTML = `${icon(enabled ? "volume" : "volume-off")}<span>${enabled ? "音效開" : "音效"}</span>`;
+    soundButton.innerHTML = `${icon(enabled ? "volume" : "volume-off")}<span>${enabled ? "音效開" : "音效"}</span><kbd>N</kbd>`;
     soundButton.setAttribute("aria-label", enabled ? "關閉環境音" : "開啟環境音");
   });
 

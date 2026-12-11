@@ -27,7 +27,7 @@ export class Viewer {
     this.camera.rotation.order = "YXZ";
     this.settings = { ...DEFAULT_SETTINGS };
     this.active = false;
-    this.inputPaused = false;
+    this._paused = false;
     this.keys = new Set();
     this.drag = null;
     this.stick = null;     // { id, x, y, forward, side } while a thumb holds the stage stick
@@ -69,8 +69,12 @@ export class Viewer {
       knob.style.transform = stickElement.style.left = stickElement.style.top = "";
       stickElement.classList.remove("active");
     };
+    // Mouse: click locks the pointer like a PC game, so the turn never stops at the screen edge and
+    // the cursor cannot drift onto panels while looking. Esc (browser) releases it.
+    const locked = () => document.pointerLockElement === canvas;
+    document.addEventListener("mousemove", event => { if (locked() && !blocked()) this.look(event.movementX, event.movementY); });
     canvas.addEventListener("pointerdown", event => {
-      if (blocked()) return;
+      if (blocked() || locked()) return;
       if (event.pointerType === "touch" && !this.stick && stickElement && inStickZone(event.clientX)) {
         this.stick = { id: event.pointerId, x: event.clientX, y: event.clientY, forward: 0, side: 0 };
         stickElement.style.left = `${event.clientX}px`;
@@ -81,10 +85,12 @@ export class Viewer {
       } else return;
       canvas.setPointerCapture(event.pointerId);
       event.preventDefault();
+      // Lock after capturing (capture throws once locked). Where the lock is refused, the drag still looks.
+      if (event.pointerType === "mouse" && canvas.requestPointerLock) canvas.requestPointerLock()?.catch?.(() => {});
     });
     canvas.addEventListener("pointermove", event => {
       if (this.stick?.id === event.pointerId) setKnob(event.clientX - this.stick.x, event.clientY - this.stick.y);
-      else if (this.drag?.id === event.pointerId) {
+      else if (this.drag?.id === event.pointerId && !locked()) {
         this.look(event.clientX - this.drag.x, event.clientY - this.drag.y);
         this.drag.x = event.clientX;
         this.drag.y = event.clientY;
@@ -96,6 +102,7 @@ export class Viewer {
     };
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);
+    canvas.addEventListener("lostpointercapture", end); // never leave a drag (and its capture) stuck
 
     window.addEventListener("gamepadconnected", event => { this.gamepadId = event.gamepad.id; this.onGamepadChange(event.gamepad); });
     window.addEventListener("gamepaddisconnected", event => {
@@ -129,10 +136,19 @@ export class Viewer {
     this.apply();
   }
 
+  // Panels pause input; hand the cursor back so they can be clicked.
+  get inputPaused() { return this._paused; }
+  set inputPaused(value) {
+    this._paused = value;
+    if (value) this.releasePointer();
+  }
+
+  releasePointer() { if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
+
   setSettings(changes) { this.settings = { ...this.settings, ...changes }; }
 
   activate() { this.active = true; }
-  deactivate() { this.active = false; this.keys.clear(); this.drag = null; }
+  deactivate() { this.active = false; this.keys.clear(); this.drag = null; this.releasePointer(); }
 
   apply() {
     this.camera.position.set(this.position.x, this.feetY + EYE, this.position.z);
