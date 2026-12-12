@@ -1001,11 +1001,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* action not supported */ }
     }
   }
-  // P play/pause, [ and ] previous/next (Space stays free).
+  // Space or P play/pause, [ and ] previous/next.
   document.addEventListener("keydown", event => {
-    if (layer.classList.contains("open") || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (layer.classList.contains("open") || document.body.classList.contains("help-open") || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
-    if (event.code === "KeyP") togglePlay();
+    if (event.code === "Space" || event.code === "KeyP") togglePlay();
     else if (event.code === "BracketLeft") nextTrack(-1);
     else if (event.code === "BracketRight") nextTrack(1);
     else return;

@@ -56,9 +56,8 @@ export class Viewer {
       if (MOVE_KEYS.has(event.code) || LOOK_KEYS.has(event.code)) {
         event.preventDefault();
         this.keys.add(event.code);
-      } else if (event.code === "Space") {
-        event.preventDefault(); // no page scroll, no re-press of a focused button
-        if (!event.repeat) this.jump();
+      } else if (event.code === "KeyJ") {
+        if (!event.repeat) this.jump(); // Space is play/pause (media.js)
       } else if ((event.code === "KeyQ" || event.code === "KeyE") && !event.repeat) {
         this.onCycle(event.code === "KeyE" ? 1 : -1);
       }
