@@ -1,6 +1,6 @@
 // Venue theme: the words on the LED panels, scoreboards and tier ribbon. Kept in memory only (nothing is stored).
 export const THEMES = {
-  mayday: { title: "MAYDAY", subtitle: "5525 · 回到那一天", board: "5525 LIVE TOUR · 回到那一天 · TAIPEI DOME", side: ["5525", "MAYDAY"] },
+  mayday: { title: "MAYDAY", subtitle: "五月天 · TAIPEI DOME", board: "MAYDAY LIVE · TAIPEI DOME", side: ["MAYDAY", "五月天"] },
   venue: { title: "TAIPEI DOME", subtitle: "台北大巨蛋", board: "台北大巨蛋 · 場館影音播放", side: ["DOME", "台北大巨蛋"] }
 };
 

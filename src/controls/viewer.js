@@ -14,7 +14,7 @@ const FLY = 3.5;             // m/s up or down on the stage
 const MAX_LIFT = 18;         // m above the deck: keeps the eye under the 25 m lighting rig
 const STICK_RADIUS = 56;     // px the touch knob can travel
 const PAD = { start: 0, previous: 4, next: 5, down: 6, up: 7 };
-const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "KeyR", "KeyC"]);
+const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "KeyR", "KeyC"]);
 const LOOK_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 export const DEFAULT_SETTINGS = { lookSensitivity: 1, invertY: false };
@@ -190,11 +190,9 @@ export class Viewer {
     const analogSide = (this.stick?.side || 0) + (pad?.side || 0);
     let forward = key("KeyW") - key("KeyS") + analogForward;
     let side = key("KeyD") - key("KeyA") + analogSide;
-    // Fly: + / - (main row or keypad; R / C for the left hand on WASD), the triggers or the touch arrows.
+    // Fly: R / C (left hand stays on WASD, right on the mouse), the triggers or the touch arrows.
     // The stage outline still bounds it sideways.
-    const up = key("Equal") || key("NumpadAdd") || key("KeyR");
-    const down = key("Minus") || key("NumpadSubtract") || key("KeyC");
-    const climb = up - down + (pad ? pad.up - pad.down : 0);
+    const climb = key("KeyR") - key("KeyC") + (pad ? pad.up - pad.down : 0);
     if (climb) this.lift = Math.max(0, Math.min(MAX_LIFT, this.lift + climb * FLY * delta));
     const length = Math.hypot(forward, side);
     // Shift, or a stick pushed all the way, runs.
