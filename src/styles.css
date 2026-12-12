@@ -415,7 +415,10 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .touch-stick.active { opacity: .92; }
   .touch-jump { position: absolute; right: calc(var(--safe-r, 0px) + 28px); bottom: calc(var(--safe-b) + 40px); width: 72px; height: 72px; border: 1.5px solid rgba(255,255,255,.28); border-radius: 50%; background: rgba(6,8,12,.45); color: rgba(255,255,255,.88); font-weight: 600; font-size: 17px; line-height: 1; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
   .touch-jump:active { background: rgba(244,202,123,.4); border-color: rgba(244,202,123,.8); }
-  .hud.open ~ .touch-ui .touch-jump { opacity: 0; pointer-events: none; }
+  .hud.open ~ .touch-ui .touch-jump, .hud.open ~ .touch-ui .touch-fly { opacity: 0; pointer-events: none; }
+  .touch-fly { position: absolute; right: calc(var(--safe-r, 0px) + 40px); bottom: calc(var(--safe-b) + 128px); display: flex; flex-direction: column; gap: 10px; }
+  .touch-fly button { width: 48px; height: 48px; border: 1.5px solid rgba(255,255,255,.28); border-radius: 50%; background: rgba(6,8,12,.45); color: rgba(255,255,255,.88); font-size: 15px; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .touch-fly button:active { background: rgba(244,202,123,.4); border-color: rgba(244,202,123,.8); }
   .touch-stick-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.85), rgba(220,216,206,.6)); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
   /* Arc round the big jump button, thumb-reachable. */
   /* Touch play: compact chrome hugging the safe areas, prompts at the top (the thumbs own the bottom). */

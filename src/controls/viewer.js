@@ -10,9 +10,11 @@ const WALK = 3.2;            // m/s on stage
 const RUN = 6.5;
 const JUMP_SPEED = 4.2;      // m/s up: about a 0.9 m hop
 const GRAVITY = 9.8;
+const FLY = 3.5;             // m/s up or down on the stage
+const MAX_LIFT = 18;         // m above the deck: keeps the eye under the 25 m lighting rig
 const STICK_RADIUS = 56;     // px the touch knob can travel
-const PAD = { start: 0, previous: 4, next: 5 };
-const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight"]);
+const PAD = { start: 0, previous: 4, next: 5, down: 6, up: 7 };
+const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "KeyR", "KeyC"]);
 const LOOK_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 export const DEFAULT_SETTINGS = { lookSensitivity: 1, invertY: false };
@@ -35,6 +37,7 @@ export class Viewer {
     this.drag = null;
     this.hop = 0;          // height above the feet while jumping
     this.hopSpeed = 0;
+    this.lift = 0;         // stage only: height flown above the deck (it hovers; no gravity)
     this.stick = null;     // { id, x, y, forward, side } while a thumb holds the stage stick
     this.padPrevious = [];
     this.gamepadId = null;
@@ -131,7 +134,7 @@ export class Viewer {
     this.feetY = station.y;
     this.yaw = station.yaw;
     this.pitch = station.pitch;
-    this.hop = this.hopSpeed = 0;
+    this.hop = this.hopSpeed = this.lift = 0;
     this.keys.clear();
     this.apply();
     return station.label;
@@ -166,7 +169,7 @@ export class Viewer {
   deactivate() { this.active = false; this.keys.clear(); this.drag = null; this.releasePointer(); }
 
   apply() {
-    this.camera.position.set(this.position.x, this.feetY + EYE + this.hop, this.position.z);
+    this.camera.position.set(this.position.x, this.feetY + EYE + this.lift + this.hop, this.position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
   }
 
@@ -188,6 +191,9 @@ export class Viewer {
     const analogSide = (this.stick?.side || 0) + (pad?.side || 0);
     let forward = key("KeyW") - key("KeyS") + analogForward;
     let side = key("KeyD") - key("KeyA") + analogSide;
+    // Fly: R / C, the triggers or the touch arrows; the stage outline still bounds it sideways.
+    const climb = key("KeyR") - key("KeyC") + (pad ? pad.up - pad.down : 0);
+    if (climb) this.lift = Math.max(0, Math.min(MAX_LIFT, this.lift + climb * FLY * delta));
     const length = Math.hypot(forward, side);
     // Shift, or a stick pushed all the way, runs.
     const speed = key("ShiftLeft") || key("ShiftRight") || Math.hypot(analogForward, analogSide) > .95 ? RUN : WALK;
@@ -224,6 +230,7 @@ export class Viewer {
     this.padPrevious = pad.buttons.map((_, index) => buttonDown(pad, index));
     if (this.padPrevious.some(Boolean) || axes.some(Boolean)) this.onGamepadInput?.();
     const curve = value => Math.sign(value) * value * value;
-    return { side: axes[0], forward: -axes[1], lookX: curve(axes[2]), lookY: curve(axes[3]) }; // look() applies sensitivity and invert
+    const trigger = index => (pad.buttons[index]?.value > .1 ? pad.buttons[index].value : 0);
+    return { side: axes[0], forward: -axes[1], lookX: curve(axes[2]), lookY: curve(axes[3]), up: trigger(PAD.up), down: trigger(PAD.down) }; // look() applies sensitivity and invert
   }
 }

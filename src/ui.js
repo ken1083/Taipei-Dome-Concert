@@ -256,6 +256,11 @@ export function setupUI(walker, audio) {
   // Fullscreen where the browser allows it (Android, iPad, desktop). iPhone Safari has no page fullscreen:
   // the intro suggests "Add to Home Screen", which opens without the address and tab bars.
   $("#touch-jump").addEventListener("pointerdown", event => { event.preventDefault(); walker.jump(); });
+  // Touch fly arrows hold the same keys as R / C while pressed.
+  for (const button of document.querySelectorAll("[data-fly]")) {
+    button.addEventListener("pointerdown", event => { event.preventDefault(); walker.keys.add(button.dataset.fly); });
+    for (const type of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(type, () => walker.keys.delete(button.dataset.fly));
+  }
   const fullscreen = $("#fullscreen");
   if (document.fullscreenEnabled) {
     fullscreen.hidden = false;
