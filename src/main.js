@@ -130,7 +130,8 @@ const setRatio = value => {
 const sourceVideo = document.querySelector("#local-video-source");
 let videoFrames = 0, videoPeak = 0, videoFrameMs = 1000 / 60;
 sourceVideo.addEventListener("loadedmetadata", () => { videoPeak = 0; });
-const frameCap = () => (sourceVideo.paused ? 1000 / 60 : videoFrameMs);
+let forcedFrameMs = 0; // ?fps only: window.domeDebug.cap(fps) pins the cap for A/B tests on real machines
+const frameCap = () => forcedFrameMs || (sourceVideo.paused ? 1000 / 60 : videoFrameMs);
 function guardVideo(span) {
   const decoded = sourceVideo.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
   const rate = (decoded - videoFrames) * 1000 / span;
@@ -142,6 +143,8 @@ function guardVideo(span) {
   else if (ratio > .6) { ceiling = Math.max(.6, ratio - .15); setRatio(Math.max(.6, ratio - .25)); }
 }
 function adaptResolution(now) {
+  // Only judge frames inside the venue: loading and the intro hitch would otherwise pin a fast GPU at the minimum.
+  if (!walker.active) { frames = 0; windowStart = now; return; }
   frames += 1;
   if (now - windowStart < 1500) return;
   const fps = frames * 1000 / (now - windowStart);
@@ -164,6 +167,7 @@ function adaptResolution(now) {
 }
 
 // Performance readout for real-device reports: open the page with ?fps.
+if (new URLSearchParams(location.search).has("fps")) window.domeDebug = { cap: fps => { forcedFrameMs = fps ? 1000 / fps : 0; }, ratio: value => { ceiling = value; setRatio(value); } };
 const perf = new URLSearchParams(location.search).has("fps") && document.body.appendChild(Object.assign(document.createElement("div"), { className: "perf-readout" }));
 let perfFrames = 0, perfStart = performance.now(), perfWorst = 0, perfLast = performance.now(), videoSeen = { dropped: 0, total: 0 };
 const gpuName = (() => {
