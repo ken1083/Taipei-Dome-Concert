@@ -24,6 +24,7 @@ export class ArenaAudio {
     this.forward = new THREE.Vector3();
     this.reverbPlace = 1; // wetter high up in the bowl, drier on the floor near the PA
     this.normalize = true; // even out loud and quiet files (see levelTrack)
+    this.pure = false; // original sound: the file straight to the output, no PA, reverb, balance or limiter
     this.timeData = new Float32Array(1024);
   }
 
@@ -58,7 +59,9 @@ export class ArenaAudio {
     limiter.ratio.value = 20;
     limiter.attack.value = .003;
     limiter.release.value = .25;
-    this.master.connect(limiter).connect(context.destination);
+    limiter.connect(context.destination);
+    this.limiter = limiter;
+    this.master.connect(this.pure ? context.destination : limiter);
 
     this.ambienceGain = context.createGain();
     this.ambienceGain.gain.value = 0;
@@ -179,7 +182,15 @@ export class ArenaAudio {
       };
       MAINS.forEach((position, side) => addSpeaker(position, side, 0, 1));
       TOWERS.forEach((position, side) => addSpeaker(position, side, TOWER_DELAY, .55));
+      bus.gain.value = this.pure ? 0 : 1;
       bus.connect(this.master);
+      // Original-sound path: the file as is (stereo, unity gain), switched against the PA bus by setPure.
+      const direct = context.createGain();
+      direct.gain.value = this.pure ? 1 : 0;
+      direct.channelCount = 2;
+      direct.channelCountMode = "explicit";
+      direct.channelInterpretation = "speakers";
+      source.connect(direct).connect(this.master);
       // Reverb hears the PA as a whole (diffuse field), so it is fed before spatialisation.
       gain.connect(this.reverbInput);
       // Light-show levels are measured before distance so the show does not dim in the upper tier.
@@ -189,7 +200,7 @@ export class ArenaAudio {
       const sink = context.createGain();
       sink.gain.value = 0;
       level.connect(analyser).connect(sink).connect(this.master);
-      const channel = { element, kind, source, level, levelDb: 0, gain, speakers, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
+      const channel = { element, kind, source, level, levelDb: 0, gain, bus, direct, speakers, analyser, data: new Uint8Array(analyser.frequencyBinCount) };
       element.addEventListener("loadedmetadata", () => { channel.levelDb = 0; level.gain.value = 1; });
       this.mediaNodes.set(element, channel);
       this.channels.push(channel);
@@ -212,7 +223,20 @@ export class ArenaAudio {
   }
 
   applyReverb() {
-    if (this.reverbGain && this.context) this.reverbGain.gain.setTargetAtTime(this.volumes.reverb * this.reverbPlace, this.context.currentTime, .3);
+    if (this.reverbGain && this.context) this.reverbGain.gain.setTargetAtTime(this.pure ? 0 : this.volumes.reverb * this.reverbPlace, this.context.currentTime, .3);
+  }
+
+  setPure(on) {
+    this.pure = on;
+    if (!this.context) return;
+    const time = this.context.currentTime;
+    for (const channel of this.channels) {
+      channel.bus.gain.setTargetAtTime(on ? 0 : 1, time, .05);
+      channel.direct.gain.setTargetAtTime(on ? 1 : 0, time, .05);
+    }
+    this.applyReverb();
+    this.master.disconnect();
+    this.master.connect(on ? this.context.destination : this.limiter);
   }
 
   updateListener(camera) {

@@ -223,6 +223,16 @@ body[data-input="touch"] .controls-hint { display: none; }
 .cinema .media-caption { bottom: calc(var(--safe-b) + 40px); }
 /* Cinema: nothing over the picture but a fading exit button. */
 .cinema .topbar, .cinema .hud, .cinema .touch-ui, .cinema .now-playing-chip, .cinema .controls-hint, .cinema .footer, .cinema .vignette, .cinema .notice { opacity: 0 !important; pointer-events: none !important; }
+.playing.ui-hidden .topbar, .playing.ui-hidden .hud, .playing.ui-hidden .touch-ui, .playing.ui-hidden .now-playing-chip, .playing.ui-hidden .controls-hint { opacity: 0 !important; pointer-events: none !important; }
+/* Hidden UI: a faint corner button that wakes on hover or focus (on touch it is always tappable). */
+.ui-reveal { position: absolute; z-index: 6; top: calc(var(--safe-t) + 14px); right: calc(var(--safe-r) + 14px); display: none; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 16px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); color: var(--ink); font-size: var(--fs-sm); opacity: 0; transition: opacity .3s; }
+.playing.ui-hidden:not(.cinema) .ui-reveal { display: flex; }
+.ui-reveal:hover, .ui-reveal:focus-visible, body[data-input="touch"] .ui-reveal { opacity: 1; }
+body[data-input="touch"] .ui-reveal { opacity: .55; }
+.hotkey-row { flex-wrap: wrap; }
+.hotkey-grid { display: grid; gap: 6px; width: 100%; }
+.hotkey-grid label { display: flex; align-items: center; gap: 8px; }
+.hotkey-grid .setting-select { flex: 1; min-width: 0; }
 .cinema-exit { position: absolute; z-index: 6; left: 50%; bottom: calc(var(--safe-b) + 24px); transform: translateX(-50%); display: none; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 18px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); color: var(--ink); font-size: var(--fs-sm); opacity: 0; transition: opacity .3s, border-color var(--t-fast); }
 .cinema-exit .icon { color: var(--accent); }
 .cinema-exit:hover { border-color: var(--accent-line); }

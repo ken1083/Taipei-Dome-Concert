@@ -56,6 +56,30 @@ export function setupUI(walker, audio) {
       if (button.dataset.station === "stage" && document.body.dataset.input === "touch") showNotice("左側按住拖動可在舞台上走動");
     });
   }
+  // Number keys 1-5 jump to five chosen stations; the picks live in 設定 (this tab only).
+  const stationHotkeys = ["stage", "best", "rock-c", "lower-c", "upper-c"];
+  stationHotkeys.forEach((id, index) => {
+    const select = document.createElement("select");
+    select.className = "setting-select";
+    select.setAttribute("aria-label", `快捷鍵 ${index + 1}`);
+    for (const station of walker.stations) select.add(new Option(station.label, station.id, false, station.id === id));
+    select.addEventListener("change", () => { stationHotkeys[index] = select.value; });
+    const label = document.createElement("label");
+    label.append(Object.assign(document.createElement("kbd"), { textContent: index + 1 }), select);
+    $("#station-hotkeys").append(label);
+  });
+
+  // Hide every overlay and keep only the scene; U, the drawer button or the top-right corner button brings it back.
+  const setUiHidden = hidden => {
+    document.body.classList.toggle("ui-hidden", hidden);
+    if (hidden) {
+      setHudOpen(false);
+      showNotice(document.body.dataset.input === "kbm" ? "已隱藏介面，按 U 或移到右上角顯示" : "已隱藏介面，點右上角顯示");
+    }
+  };
+  $("#hide-ui").addEventListener("click", () => setUiHidden(true));
+  $("#ui-reveal").addEventListener("click", () => setUiHidden(false));
+
   walker.onCycle = direction => {
     const ids = walker.stations.map(station => station.id);
     const next = ids[(ids.indexOf(walker.station.id) + direction + ids.length) % ids.length];
@@ -86,8 +110,8 @@ export function setupUI(walker, audio) {
   window.addEventListener("mousemove", event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 6) setInput("kbm"); }, true);
   walker.onGamepadInput = () => setInput("pad");
   const inputTab = () => ({ kbm: "keyboard", pad: "gamepad", touch: "touch" })[document.body.dataset.input];
-  // Opening the guide shows the current device's tab, but stays on 設定 if that is where the user left it.
-  const showInputTab = () => { if ($('[data-help-tab="settings"]').getAttribute("aria-selected") !== "true") selectHelpTab(inputTab()); };
+  // The guide opens on 設定, the tab people come back for; the control tabs are one click away.
+  const showInputTab = () => selectHelpTab("settings");
 
   const selectHelpTab = name => {
     for (const tab of document.querySelectorAll("[data-help-tab]")) {
@@ -124,6 +148,13 @@ export function setupUI(walker, audio) {
     const isEditing = event.target instanceof HTMLElement && event.target.matches("input, textarea, select, [contenteditable='true']");
     if (helpLayer.classList.contains("open")) {
       event.stopPropagation();
+      // M swaps the guide for the media panel (the panel's own H swaps back).
+      if (event.code === "KeyM" && !isEditing && !event.repeat) {
+        event.preventDefault();
+        setHelpOpen(false);
+        $("#media-toggle").click();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         setHelpOpen(false);
@@ -159,6 +190,13 @@ export function setupUI(walker, audio) {
     }
     if (event.code === "KeyF" && !fullscreen.hidden) { fullscreen.click(); return; }
     if (event.code === "KeyN") { soundButton.click(); return; }
+    if (event.code === "KeyU" && walker.active) { setUiHidden(!document.body.classList.contains("ui-hidden")); return; }
+    const hotkey = /^Digit([1-5])$/.exec(event.code);
+    if (hotkey && walker.active) {
+      goTo(stationHotkeys[hotkey[1] - 1]);
+      showNotice(walker.station.label);
+      return;
+    }
     if (event.key.toLowerCase() === "h" || event.key === "?" || event.key === "F1") {
       event.preventDefault();
       showInputTab();

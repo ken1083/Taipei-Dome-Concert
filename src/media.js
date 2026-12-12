@@ -172,6 +172,13 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       setPanelOpen(false);
       return;
     }
+    // H swaps this panel for the guide (the guide's own M swaps back).
+    if (event.code === "KeyH" && !event.target.matches?.("input[type=text], input[type=search], textarea") && !event.repeat) {
+      event.preventDefault();
+      setPanelOpen(false);
+      $("#help-toggle").click();
+      return;
+    }
     if (event.key === "Tab") {
       const focusable = [...panel.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")]
         .filter(element => !element.closest("[hidden]") && element.type !== "file");
@@ -794,6 +801,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   bindVolume($("#stage-volume"), $("#stage-volume-value"), "stage", videoElement);
   bindVolume($("#master-volume"), $("#master-volume-value"), "master");
   $("#volume-balance").addEventListener("change", event => { audio.normalize = event.target.checked; });
+  $("#pure-sound").addEventListener("change", event => audio.setPure(event.target.checked));
   const lightReactive = $("#light-reactive");
   const lightResponse = $("#light-response");
   const applyLightResponse = () => {
