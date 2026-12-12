@@ -203,6 +203,28 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     frame.rotation.y = -phi;
     videoScreens.push({ mesh: panel, frame, k, originalMaterial: material, group: k === 0 ? "main" : "side" });
   }
+  // Giant layout: one flat screen in the middle of the LED wall, as big as fits between the deck and the lighting
+  // rig, resized to the video's own aspect so the picture fills it with no black bars.
+  const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2 };
+  const giant = {
+    mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1), videoScreens.find(({ k }) => k === 0).originalMaterial),
+    frame: makeBox(stage, [1, 1, .4], [0, 0, 0], materials.black),
+    group: "giant"
+  };
+  giant.originalMaterial = giant.mesh.material;
+  stage.add(giant.mesh);
+  giant.mesh.visible = giant.frame.visible = false;
+  const fitGiant = aspect => {
+    const height = Math.min(GIANT.top - GIANT.bottom, LED.length / aspect);
+    const width = height * aspect;
+    const centre = ledPoint(0, GIANT.bottom + height / 2);
+    giant.mesh.scale.set(width, height, 1);
+    giant.mesh.position.copy(centre).add(new THREE.Vector3(0, 0, .3)); // just in front of the arc's centre line
+    giant.frame.scale.set(width + .6, height + .6, 1);
+    giant.frame.position.copy(centre);
+    giant.mesh.userData.aspect = aspect;
+  };
+  fitGiant(LED.panelWidth / LED.panelHeight);
 
   // Overhead rig: towers behind the LED, a curved front truss above it and two straight trusses behind.
   for (const x of [-36, -26, -12, 12, 26, 36]) {
@@ -412,6 +434,11 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const centreHasVideo = () => activeVideoMaterials.some(({ screenMesh }) => screenMesh === centre.mesh);
   const refreshCentre = () => {
     if (!centreHasVideo()) centre.mesh.material = nowTitle ? nowMaterial : centre.originalMaterial;
+    // The giant screen mirrors the centre panel (logo or now-playing) whenever it has no video of its own.
+    if (!activeVideoMaterials.some(({ screenMesh }) => screenMesh === giant.mesh)) {
+      giant.mesh.material = centre.mesh.material;
+      fitGiant(LED.panelWidth / LED.panelHeight);
+    }
   };
   const showNowPlaying = title => {
     nowTitle = title || null;
@@ -468,8 +495,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   };
   const setVideo = (video, target = "all") => {
     clearVideo();
-    const targets = videoScreens.filter(({ group, mesh }) => mesh.visible && (target === "all" || group === target));
+    // The giant screen takes the video whatever the target: it is the only screen in its layout.
+    const targets = [...videoScreens, giant].filter(({ group, mesh }) => mesh.visible && (target === "all" || group === target || group === "giant"));
     if (!video.videoWidth || !video.videoHeight || !targets.length) return false;
+    if (giant.mesh.visible) fitGiant(video.videoWidth / video.videoHeight);
     // One texture and material for every panel: each VideoTexture re-uploads the full frame, so five of them
     // cost five uploads per video frame (the stutter on long 1080p films). All panels share one aspect.
     const texture = new THREE.VideoTexture(video);
@@ -585,13 +614,21 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   // are hidden to make room). Returns the main panel's centre height and scale for the cinema framing.
   const BIG = 1.75;
   let screenScale = 1;
+  // Big and giant screens rise above the 19 m black backdrop; stretch it so the screens' edges stay on black
+  // (otherwise black letterbox bars show against the lit wall above 19 m and the screen reads as a T).
+  const backdropHeight = RIG_Y - 6;
   const setScreenLayout = layout => {
     const big = layout === "big";
+    const giantOn = layout === "giant";
+    giant.mesh.visible = giant.frame.visible = giantOn;
+    const tall = big || giantOn;
+    backdrop.scale.y = tall ? RIG_Y / backdropHeight : 1;
+    backdrop.position.y = (tall ? RIG_Y : backdropHeight) / 2;
     screenScale = big ? BIG : 1;
     const step = big ? (LED.panelWidth * BIG + LED.gap) / LED.radius : PANEL_STEP;
     const y = LED.panelBottom + LED.panelHeight * screenScale / 2;
     for (const { mesh, frame, k } of videoScreens) {
-      const shown = !big || Math.abs(k) < 2;
+      const shown = !giantOn && (!big || Math.abs(k) < 2);
       mesh.visible = frame.visible = shown;
       if (!shown) continue;
       const phi = k * step;
@@ -602,9 +639,11 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       frame.position.copy(ledPoint(phi, y)).add(new THREE.Vector3(0, 0, -.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), -phi));
       frame.rotation.y = -phi;
     }
-    for (const object of overScreens) object.visible = !big;
+    for (const object of overScreens) object.visible = !tall;
   };
-  const mainScreen = () => ({ y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale });
+  const mainScreen = () => giant.mesh.visible
+    ? { y: giant.mesh.position.y, scale: giant.mesh.scale.y / LED.panelHeight }
+    : { y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale };
 
   return { stage, beams, colliders, setVideo, clearVideo, setScreenLayout, mainScreen, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }

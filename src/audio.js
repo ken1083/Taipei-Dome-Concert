@@ -145,10 +145,13 @@ export class ArenaAudio {
       const addSpeaker = ([x, y, z], side, delay, level) => {
         const panner = context.createPanner();
         panner.panningModel = "HRTF";
+        // A concert PA (line arrays plus delay towers) is tuned to keep the whole house within a few dB: about
+        // -6 dB from the front rows to the top of the upper tier, not the -17 dB of a bare point source.
+        // Far seats sound worse through more reverb and fewer highs, not mainly through level.
         panner.distanceModel = "inverse";
         panner.refDistance = delay ? 6 : 12;
         panner.maxDistance = 220;
-        panner.rolloffFactor = delay ? 1.1 : .8;
+        panner.rolloffFactor = delay ? .3 : .15;
         if (panner.positionX) {
           panner.positionX.value = x;
           panner.positionY.value = y;
@@ -217,8 +220,8 @@ export class ArenaAudio {
     const time = this.context.currentTime;
     for (const channel of this.channels) {
       for (const { position, air } of channel.speakers) {
-        // ~18 kHz up close, ~6 kHz at 100 m: a rough air-absorption curve.
-        air.frequency.setTargetAtTime(18000 / (1 + camera.position.distanceTo(position) / 50), time, .1);
+        // ~18 kHz up close, ~10 kHz at 100 m: a rough air-absorption curve (gentle; real air costs a few dB up there).
+        air.frequency.setTargetAtTime(18000 / (1 + camera.position.distanceTo(position) / 120), time, .1);
       }
     }
     // 0.7 on the floor, up to 1.6 at the top of the upper tier (25 m and above).
