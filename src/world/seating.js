@@ -118,6 +118,7 @@ export function buildSeating(scene) {
   const matrices = [];
   const colors = [];
   const audience = []; // x, y, z of every sold seat, for the crowd and light sticks
+  const emptyMatrices = []; // unsold seats; only these show their legs and frame
   const aisleMatrices = [];
   const platformGeometries = [];
   const riserGeometries = [];
@@ -142,6 +143,7 @@ export function buildSeating(scene) {
         dummy.updateMatrix();
         matrices.push(dummy.matrix.clone());
         if (behindStage(angle)) {
+          emptyMatrices.push(dummy.matrix);
           colors.push(palette.covered);
           return;
         }
@@ -179,10 +181,11 @@ export function buildSeating(scene) {
   }
 
   const seatShell = new THREE.InstancedMesh(models.shell, materials.seat, matrices.length);
-  const seatFrame = new THREE.InstancedMesh(models.frame, materials.seatFrame, matrices.length);
+  // A fan stands in every sold seat and hides its frame: drawing those frames cost about a million triangles a frame.
+  const seatFrame = new THREE.InstancedMesh(models.frame, materials.seatFrame, emptyMatrices.length);
+  emptyMatrices.forEach((matrix, i) => seatFrame.setMatrixAt(i, matrix));
   matrices.forEach((matrix, i) => {
     seatShell.setMatrixAt(i, matrix);
-    seatFrame.setMatrixAt(i, matrix);
     seatShell.setColorAt(i, color.copy(colors[i]));
   });
   seatShell.instanceMatrix.needsUpdate = true;

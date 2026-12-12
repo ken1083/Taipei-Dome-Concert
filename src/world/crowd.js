@@ -41,11 +41,11 @@ function makePersonGeometry(lowDetail = false) {
 const clearOfStations = (x, z, y) => !STATIONS.some(s => Math.abs(s.y - y) < 1.5 && Math.hypot(s.x - x, s.z - z) < .75);
 
 // Stand people are seen from tens of metres away: a 32-triangle figure (legs, torso, head) is enough.
-function makeStandPersonGeometry() {
+function makeStandPersonGeometry(withHead = true) {
   const legs = new THREE.BoxGeometry(.3, .8, .2).translate(0, .4, 0);
   const torso = new THREE.BoxGeometry(.42, .62, .24).translate(0, 1.11, 0);
   const head = new THREE.OctahedronGeometry(.13).translate(0, 1.55, 0);
-  const merged = mergeGeometries([legs.toNonIndexed(), torso.toNonIndexed(), head], false);
+  const merged = mergeGeometries([legs.toNonIndexed(), torso.toNonIndexed(), ...(withHead ? [head] : [])], false);
   [legs, torso, head].forEach(g => g.dispose());
   return merged;
 }
@@ -73,7 +73,9 @@ export function buildCrowd(scene, audience) {
   }
   const bodyGeometry = makePersonGeometry();
   const headGeometry = new THREE.SphereGeometry(.115, 12, 8);
-  const farBodyGeometry = makePersonGeometry(true);
+  // Beyond NEAR_LOD a fan is a few pixels tall: the 24-triangle box body of the stand figures (the 124-triangle
+  // capsule body cost a million triangles a frame across the floor).
+  const farBodyGeometry = makeStandPersonGeometry(false);
   const farHeadGeometry = new THREE.IcosahedronGeometry(.115, 0);
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .93, metalness: 0 });
   const headMaterial = new THREE.MeshStandardMaterial({ color: "#d5b8a2", roughness: .88 });

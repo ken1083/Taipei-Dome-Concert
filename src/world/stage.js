@@ -377,15 +377,6 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     fixtures.push({ light, baseIntensity: 260 });
     scene.add(light, light.target);
   }
-  // Follow spots on the FOH tower onto the main stage and STAGE B.
-  for (const [x, tz] of [[-4, -41], [4, B_STAGE.z]]) {
-    // A third of the old output: at 900 the pool on the runway blew out the view from the stage and rock zone.
-    const spot = new THREE.SpotLight("#fff6e6", 240, 140, Math.PI / 60, .4, 1);
-    spot.position.set(x, 6.6, 30);
-    spot.target.position.set(0, DECK.height, tz);
-    fixtures.push({ light: spot, baseIntensity: 300 });
-    scene.add(spot, spot.target);
-  }
   // Wash lights thrown up onto the roof lattice: in the show photos the whole roof glows blue-purple.
   const washes = [];
   for (const [x, tx, tz] of [[-30, -45, 10], [0, 0, -5], [30, 45, 10]]) {

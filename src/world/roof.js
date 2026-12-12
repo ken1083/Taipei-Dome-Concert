@@ -106,13 +106,5 @@ export function buildRoof(scene) {
   roof.add(fixtures);
   scene.add(roof);
 
-  // Faint blue work light so the bowl never reads as a void during the show.
-  for (const angle of [Math.PI * .25, Math.PI * .75, Math.PI * 1.25, Math.PI * 1.75]) {
-    const p = dirPoint(angle, eaveRadius(angle) * .9);
-    const light = new THREE.SpotLight("#9fb4ff", 60, 190, Math.PI / 3.2, .7, 1.1);
-    light.position.set(p.x, capHeight(.9, angle) - 2, p.z);
-    light.target.position.set(p.x * .2, 0, p.z * .2);
-    scene.add(light, light.target);
-  }
   return { lattice: steel };
 }

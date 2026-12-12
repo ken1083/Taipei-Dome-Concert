@@ -113,6 +113,24 @@ composer.addPass(new OutputPass());
 const loading = document.querySelector("#loading");
 window.setTimeout(() => loading.classList.add("done"), 650);
 
+// Dynamic resolution: when frames run slow (a weaker GPU, a big fullscreen window), render fewer pixels so
+// the scene and the video on its screens stay smooth; climb back when there is headroom.
+let frames = 0, windowStart = performance.now(), ratio = PIXEL_RATIO;
+function adaptResolution(now) {
+  frames += 1;
+  if (now - windowStart < 1500) return;
+  const fps = frames * 1000 / (now - windowStart);
+  frames = 0;
+  windowStart = now;
+  if (document.hidden) return;
+  const next = fps < 45 ? Math.max(.6, ratio - .2) : fps > 57 ? Math.min(PIXEL_RATIO, ratio + .1) : ratio;
+  if (Math.abs(next - ratio) < .01) return;
+  ratio = next;
+  renderer.setPixelRatio(ratio);
+  composer.setPixelRatio(ratio);
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
+
 let previousTime = performance.now();
 let elapsed = 0;
 function frame() {
@@ -129,6 +147,7 @@ function frame() {
   stage.drawNowPlaying(audio.spectrum(), elapsed);
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
   composer.render(delta);
+  adaptResolution(now);
   requestAnimationFrame(frame);
 }
 frame();
@@ -136,7 +155,7 @@ frame();
 window.addEventListener("resize", () => {
   fitFov();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setPixelRatio(renderer.getPixelRatio()); // keeps the dynamic ratio
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
