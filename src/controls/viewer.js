@@ -7,9 +7,10 @@ const LOOK = .0034;          // radians per dragged pixel at sensitivity 1
 const KEY_LOOK = 1.7;        // radians per second for arrow keys
 const PAD_LOOK = 2.4;
 const WALK = 3.2;            // m/s on stage
+const RUN = 6.5;
 const STICK_RADIUS = 56;     // px the touch knob can travel
 const PAD = { start: 0, previous: 4, next: 5 };
-const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight"]);
 const LOOK_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 export const DEFAULT_SETTINGS = { lookSensitivity: 1, invertY: false };
@@ -163,14 +164,18 @@ export class Viewer {
     const tilt = (key("ArrowDown") - key("ArrowUp")) * KEY_LOOK + (pad ? pad.lookY * PAD_LOOK : 0);
     if (turn || tilt) this.look(turn * delta / LOOK, tilt * delta / LOOK);
     if (this.station.id !== "stage") return;
-    let forward = key("KeyW") - key("KeyS") + (this.stick?.forward || 0) + (pad?.forward || 0);
-    let side = key("KeyD") - key("KeyA") + (this.stick?.side || 0) + (pad?.side || 0);
+    const analogForward = (this.stick?.forward || 0) + (pad?.forward || 0);
+    const analogSide = (this.stick?.side || 0) + (pad?.side || 0);
+    let forward = key("KeyW") - key("KeyS") + analogForward;
+    let side = key("KeyD") - key("KeyA") + analogSide;
     const length = Math.hypot(forward, side);
+    // Shift, or a stick pushed all the way, runs.
+    const speed = key("ShiftLeft") || key("ShiftRight") || Math.hypot(analogForward, analogSide) > .95 ? RUN : WALK;
     if (length > 1) { forward /= length; side /= length; }
     if (length > .01) {
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-      const dx = (-sin * forward + cos * side) * WALK * delta;
-      const dz = (-cos * forward - sin * side) * WALK * delta;
+      const dx = (-sin * forward + cos * side) * speed * delta;
+      const dz = (-cos * forward - sin * side) * speed * delta;
       const { x, z } = this.position;
       // Slide along the stage edge: try the full step, then each axis alone.
       if (stageAreaAt(x + dx, z + dz)) this.position.set(x + dx, 0, z + dz);

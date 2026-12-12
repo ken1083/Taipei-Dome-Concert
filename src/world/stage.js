@@ -201,7 +201,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     const frame = makeBox(stage, [LED.panelWidth + .6, LED.panelHeight + .6, .4], [0, 0, 0], materials.black);
     frame.position.copy(ledPoint(phi, LED.panelBottom + LED.panelHeight / 2)).add(new THREE.Vector3(0, 0, -.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), -phi));
     frame.rotation.y = -phi;
-    videoScreens.push({ mesh: panel, originalMaterial: material, group: k === 0 ? "main" : "side" });
+    videoScreens.push({ mesh: panel, frame, k, originalMaterial: material, group: k === 0 ? "main" : "side" });
   }
 
   // Overhead rig: towers behind the LED, a curved front truss above it and two straight trusses behind.
@@ -306,12 +306,14 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
 
   // The row of warm bulbs above the screens, with the five coloured "神的孩子都在跳5球" set into it.
   const bulbGeometry = new THREE.SphereGeometry(.42, 12, 8);
+  const overScreens = [];  // bulbs and the five fixed balls above the screens; the big-screen layout hides them
   for (let i = 0; i <= 44; i += 1) {
     const phi = -LED_HALF * .98 + i * LED_HALF * 1.96 / 44;
     if ([-2, -1, 0, 1, 2].some(k => Math.abs(phi - k * PANEL_STEP) < .035)) continue;
     const bulb = new THREE.Mesh(bulbGeometry, new THREE.MeshBasicMaterial({ color: "#ffcf86", toneMapped: false }));
     bulb.position.copy(ledPoint(phi, BULB_Y)).add(new THREE.Vector3(0, 0, .8));
     stage.add(bulb);
+    overScreens.push(bulb);
     lamps.push({ lamp: bulb, base: bulb.material.color.clone() });
   }
   const balls = [];
@@ -325,6 +327,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     const cable = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, top - position.y), materials.darkSteel);
     cable.position.set(position.x, (top + position.y) / 2, position.z);
     stage.add(cable);
+    if (fixed) overScreens.push(ball, cable);
   };
   ["#ff4d5e", "#ffd84a", "#ff5ad1", "#3fd0ff", "#4dff9a"].forEach((color, index) => {
     addBall(1.7, ledPoint((index - 2) * PANEL_STEP, BULB_Y + .3).add(new THREE.Vector3(0, 0, 1)), color, true);
@@ -466,7 +469,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const clearVideo = () => {
     for (const { screenMesh, originalMaterial, material, texture } of activeVideoMaterials) {
       screenMesh.material = originalMaterial;
-      material.dispose();
+      material.dispose();  // shared by every panel; a second dispose is a no-op
       texture.dispose();
     }
     activeVideoMaterials.length = 0;
@@ -474,23 +477,25 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   };
   const setVideo = (video, target = "all") => {
     clearVideo();
-    const targets = videoScreens.filter(({ group }) => target === "all" || group === target);
-    if (!video.videoWidth || !video.videoHeight) return false;
+    const targets = videoScreens.filter(({ group, mesh }) => mesh.visible && (target === "all" || group === target));
+    if (!video.videoWidth || !video.videoHeight || !targets.length) return false;
+    // One texture and material for every panel: each VideoTexture re-uploads the full frame, so five of them
+    // cost five uploads per video frame (the stutter on long 1080p films). All panels share one aspect.
+    const texture = new THREE.VideoTexture(video);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const videoAspect = video.videoWidth / video.videoHeight;
+    const screenAspect = targets[0].mesh.userData.aspect;
+    // Letterbox: show the whole picture, black bars where the aspect ratios differ (no crop, no stretch).
+    const letterbox = videoAspect > screenAspect ? new THREE.Vector2(1, videoAspect / screenAspect) : new THREE.Vector2(screenAspect / videoAspect, 1);
+    const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side: THREE.DoubleSide });
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uLetterbox = { value: letterbox };
+      shader.fragmentShader = "uniform vec2 uLetterbox;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
+        vec2 boxUv = (vMapUv - .5) * uLetterbox + .5;
+        bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
+        diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texture2D(map, boxUv);`);
+    };
     for (const { mesh, originalMaterial } of targets) {
-      const texture = new THREE.VideoTexture(video);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const videoAspect = video.videoWidth / video.videoHeight;
-      const screenAspect = mesh.userData.aspect;
-      // Letterbox: show the whole picture, black bars where the aspect ratios differ (no crop, no stretch).
-      const letterbox = videoAspect > screenAspect ? new THREE.Vector2(1, videoAspect / screenAspect) : new THREE.Vector2(screenAspect / videoAspect, 1);
-      const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side: THREE.DoubleSide });
-      material.onBeforeCompile = shader => {
-        shader.uniforms.uLetterbox = { value: letterbox };
-        shader.fragmentShader = "uniform vec2 uLetterbox;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
-          vec2 boxUv = (vMapUv - .5) * uLetterbox + .5;
-          bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
-          diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texture2D(map, boxUv);`);
-      };
       mesh.material = material;
       activeVideoMaterials.push({ screenMesh: mesh, originalMaterial, material, texture });
     }
@@ -585,5 +590,30 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
-  return { stage, beams, colliders, setVideo, clearVideo, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying, showLevel: () => show };
+  // "five": the 5525 concert layout. "big": three panels 1.75x larger across the same arc (bulbs and balls above
+  // are hidden to make room). Returns the main panel's centre height and scale for the cinema framing.
+  const BIG = 1.75;
+  let screenScale = 1;
+  const setScreenLayout = layout => {
+    const big = layout === "big";
+    screenScale = big ? BIG : 1;
+    const step = big ? (LED.panelWidth * BIG + LED.gap) / LED.radius : PANEL_STEP;
+    const y = LED.panelBottom + LED.panelHeight * screenScale / 2;
+    for (const { mesh, frame, k } of videoScreens) {
+      const shown = !big || Math.abs(k) < 2;
+      mesh.visible = frame.visible = shown;
+      if (!shown) continue;
+      const phi = k * step;
+      mesh.scale.set(screenScale, screenScale, 1);
+      mesh.position.copy(ledPoint(phi, y));
+      mesh.rotation.y = -phi;
+      frame.scale.set(screenScale, screenScale, 1);
+      frame.position.copy(ledPoint(phi, y)).add(new THREE.Vector3(0, 0, -.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), -phi));
+      frame.rotation.y = -phi;
+    }
+    for (const object of overScreens) object.visible = !big;
+  };
+  const mainScreen = () => ({ y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale });
+
+  return { stage, beams, colliders, setVideo, clearVideo, setScreenLayout, mainScreen, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }

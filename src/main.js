@@ -43,9 +43,10 @@ let cinema = false;
 function fitFov() {
   camera.aspect = window.innerWidth / window.innerHeight;
   if (cinema) {
-    // Cinema seat is 89 m from the main panel (22.6 x 10.75 m): frame it with ~20% margin either way.
-    const across = 2 * Math.atan(Math.tan(Math.atan(13.6 / 89)) / camera.aspect);
-    camera.fov = THREE.MathUtils.radToDeg(Math.max(2 * Math.atan(6.7 / 89), across));
+    // Cinema seat is 89 m from the main panel (22.6 x 10.75 m, x1.75 in the big layout): ~20% margin either way.
+    const s = stage.mainScreen().scale;
+    const across = 2 * Math.atan(Math.tan(Math.atan(13.6 * s / 89)) / camera.aspect);
+    camera.fov = THREE.MathUtils.radToDeg(Math.max(2 * Math.atan(6.7 * s / 89), across));
     camera.updateProjectionMatrix();
     return;
   }
@@ -91,7 +92,15 @@ const crowd = buildCrowd(scene, seating.audience);
 
 const walker = new Viewer(camera, canvas);
 const audio = new ArenaAudio();
-setupMediaUI(walker, audio, stage, crowd, on => { cinema = on; fitFov(); });
+setupMediaUI(walker, audio, stage, crowd, on => {
+  cinema = on;
+  if (on) {
+    // Aim at the main panel's centre, which rises in the big-screen layout.
+    walker.pitch = Math.atan2(stage.mainScreen().y - camera.position.y, 89);
+    walker.apply();
+  }
+  fitFov();
+});
 setupUI(walker, audio);
 
 const composer = new EffectComposer(renderer);

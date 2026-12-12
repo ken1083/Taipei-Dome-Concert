@@ -10,7 +10,7 @@ function formatTime(value) {
 }
 
 function parseVttTime(value) {
-  const match = value.trim().match(/^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})$/);
+  const match = value.trim().match(/^(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{3})$/); // "," is SRT's decimal mark
   if (!match) return NaN;
   return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
 }
@@ -23,7 +23,7 @@ function parseVtt(text) {
     const [start, end] = lines[timingIndex].split("-->").map(part => part.trim().split(/\s+/)[0]);
     const from = parseVttTime(start);
     const to = parseVttTime(end);
-    const caption = lines.slice(timingIndex + 1).join("\n").trim();
+    const caption = lines.slice(timingIndex + 1).join("\n").replace(/<[^>]+>|\{\\[^}]*\}/g, "").trim(); // drop <i>/<font> tags and {\an8}
     return Number.isFinite(from) && Number.isFinite(to) && to > from && caption ? [{ from, to, caption }] : [];
   });
 }
@@ -687,6 +687,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     setStatus("瀏覽器無法解碼這部影片。請換成此瀏覽器支援的格式後再試。", "error");
   });
   $("#video-target").addEventListener("change", setVideoTarget);
+  $("#screen-layout").addEventListener("change", event => {
+    stage.setScreenLayout(event.target.value);
+    setVideoTarget();
+  });
   $("#video-play").addEventListener("click", async () => {
     if (!videoUrl) return;
     if (!videoElement.paused) { videoElement.pause(); return; }
@@ -732,7 +736,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       $("#caption-name").textContent = "選填";
       updateCaption();
       updateClearButton();
-      setStatus("字幕檔無法讀取。請選擇包含有效時間軸的 WebVTT（.vtt）檔。", "error");
+      setStatus("字幕檔無法讀取。請選擇包含有效時間軸的 SRT 或 WebVTT 字幕檔。", "error");
     }
   };
   $("#caption-file").addEventListener("change", event => {
@@ -742,7 +746,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   });
 
   // Drop files anywhere on the page: audio joins the playlist, a video goes to the LED screens, .vtt becomes captions.
-  const isCaption = file => /\.vtt$/i.test(file.name) || file.type === "text/vtt";
+  const isCaption = file => /\.(vtt|srt)$/i.test(file.name) || file.type === "text/vtt";
   const isVideo = file => file.type.startsWith("video/") || /\.(mp4|m4v|webm|mov|ogv)$/i.test(file.name);
   const isAudio = file => file.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus)$/i.test(file.name);
   let dragDepth = 0;
@@ -770,7 +774,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (audioFiles.length) addAudioFiles(audioFiles);
     if (videoFiles.length) addVideoFiles(videoFiles);
     if (captionFile) loadCaptions(captionFile);
-    if (!audioFiles.length && !videoFiles.length && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .vtt 字幕。", "error");
+    if (!audioFiles.length && !videoFiles.length && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .srt / .vtt 字幕。", "error");
     else showNow();
   });
 
