@@ -29,8 +29,8 @@ const seat = (tier, group, name) => ZONES.map(([key, zone, offset]) => {
 });
 
 export const STATIONS = [
-  // Front edge of the main stage, centre, looking out over the crowd.
-  { id: "stage", group: "stage", label: "舞台上", x: 0, y: 2.2, z: -39.4 + S, yaw: Math.PI, pitch: -.06 },
+  // Front edge of the main stage, centre, facing the LED screens (centre 9.975 m up, at z -58 + S).
+  { id: "stage", group: "stage", label: "舞台上", x: 0, y: 2.2, z: -39.4 + S, yaw: 0, pitch: Math.atan2(9.975 - (2.2 + EYE), -39.4 - -58) },
   // Rock zone: seven metres from the stage lip; the centre spot stands just beside the runway.
   at("rock-l", "rock", "搖滾區 · 左", -22, 0, -31 + S),
   at("rock-c", "rock", "搖滾區 · 中", 6.2, 0, -31 + S),
