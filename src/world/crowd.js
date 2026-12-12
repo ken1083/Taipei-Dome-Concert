@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { STAGE_SHIFT, STAGE_TARGET, fieldRadius } from "./layout.js";
 import { STATIONS } from "./stations.js";
 import { buildLightSticks } from "./lightsticks.js";
+import { chunkedInstances, groupByChunk } from "./chunks.js";
 
 function randomSource(seed) {
   let state = seed >>> 0;
@@ -81,8 +82,6 @@ export function buildCrowd(scene, audience) {
   const headMaterial = new THREE.MeshStandardMaterial({ color: "#d5b8a2", roughness: .88 });
   const body = new THREE.InstancedMesh(bodyGeometry, bodyMaterial, people.length);
   const head = new THREE.InstancedMesh(headGeometry, headMaterial, people.length);
-  const farBody = new THREE.InstancedMesh(farBodyGeometry, bodyMaterial, people.length);
-  const farHead = new THREE.InstancedMesh(farHeadGeometry, headMaterial, people.length);
   const bodyMatrices = [], headMatrices = [], bodyColors = [], headColors = [];
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
@@ -103,7 +102,17 @@ export function buildCrowd(scene, audience) {
     headMatrices.push(dummy.matrix.clone());
     headColors.push(new THREE.Color(skinTones[Math.floor(random() * skinTones.length)]));
   }
-  scene.add(body, head, farBody, farHead);
+  scene.add(body, head);
+  // Far people in chunks for frustum culling; splitDetail refills each chunk without its near people.
+  const floorGroups = groupByChunk(people.length, i => [people[i].x, people[i].z]);
+  const farBodies = chunkedInstances(scene, farBodyGeometry, bodyMaterial, floorGroups, (mesh, slot, i) => {
+    mesh.setMatrixAt(slot, bodyMatrices[i]);
+    mesh.setColorAt(slot, bodyColors[i]);
+  });
+  const farHeads = chunkedInstances(scene, farHeadGeometry, headMaterial, floorGroups, (mesh, slot, i) => {
+    mesh.setMatrixAt(slot, headMatrices[i]);
+    mesh.setColorAt(slot, headColors[i]);
+  });
 
   // Level of detail: people within NEAR_LOD of the camera get the full model. Re-split only after the camera moves.
   const NEAR_LOD = 15;
@@ -111,22 +120,27 @@ export function buildCrowd(scene, audience) {
   function splitDetail(camera) {
     if (camera.position.distanceToSquared(lastSplit) < 4) return;
     lastSplit.copy(camera.position);
-    let near = 0, far = 0;
-    for (let i = 0; i < people.length; i += 1) {
-      const person = people[i];
-      const close = Math.hypot(person.x - camera.position.x, person.z - camera.position.z) < NEAR_LOD;
-      const [b, h, n] = close ? [body, head, near++] : [farBody, farHead, far++];
-      b.setMatrixAt(n, bodyMatrices[i]);
-      b.setColorAt(n, bodyColors[i]);
-      h.setMatrixAt(n, headMatrices[i]);
-      h.setColorAt(n, headColors[i]);
-    }
+    let near = 0;
+    floorGroups.forEach((indices, g) => {
+      let far = 0;
+      for (const i of indices) {
+        const person = people[i];
+        const close = Math.hypot(person.x - camera.position.x, person.z - camera.position.z) < NEAR_LOD;
+        const [b, h, n] = close ? [body, head, near++] : [farBodies[g], farHeads[g], far++];
+        b.setMatrixAt(n, bodyMatrices[i]);
+        b.setColorAt(n, bodyColors[i]);
+        h.setMatrixAt(n, headMatrices[i]);
+        h.setColorAt(n, headColors[i]);
+      }
+      farBodies[g].count = farHeads[g].count = far;
+    });
     body.count = head.count = near;
-    farBody.count = farHead.count = far;
-    for (const mesh of [body, head, farBody, farHead]) {
+    for (const mesh of [body, head, ...farBodies, ...farHeads]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    // The near set moves with the camera: let the renderer recompute its bounds (null = compute on next cull).
+    body.boundingSphere = head.boundingSphere = null;
   }
 
   // Stands: one simple figure per sold seat, facing the stage, in the dark outfit colours of the floor.
@@ -135,18 +149,16 @@ export function buildCrowd(scene, audience) {
     if (clearOfStations(audience[i], audience[i + 2], audience[i + 1])) standPositions.push(audience[i], audience[i + 1], audience[i + 2]);
   }
   const standCount = standPositions.length / 3;
-  const stands = new THREE.InstancedMesh(makeStandPersonGeometry(), new THREE.MeshLambertMaterial({ color: "#5c5c66" }), standCount);
-  for (let i = 0; i < standCount; i += 1) {
+  const standGroups = groupByChunk(standCount, i => [standPositions[i * 3], standPositions[i * 3 + 2]]);
+  chunkedInstances(scene, makeStandPersonGeometry(), new THREE.MeshLambertMaterial({ color: "#5c5c66" }), standGroups, (mesh, slot, i) => {
     const x = standPositions[i * 3], y = standPositions[i * 3 + 1], z = standPositions[i * 3 + 2];
     dummy.position.set(x, y, z);
     dummy.rotation.set(0, Math.atan2(x - STAGE_TARGET.x, z - STAGE_TARGET.z), 0);
     dummy.scale.set(.9 + random() * .2, .88 + random() * .2, 1);
     dummy.updateMatrix();
-    stands.setMatrixAt(i, dummy.matrix);
-    stands.setColorAt(i, color.set(outfits[Math.floor(random() * outfits.length)]));
-  }
-  stands.frustumCulled = false;
-  scene.add(stands);
+    mesh.setMatrixAt(slot, dummy.matrix);
+    mesh.setColorAt(slot, color.set(outfits[Math.floor(random() * outfits.length)]));
+  });
 
   // Light sticks: one per person, held about 1.6 m up (floor people scale with their height).
   const holders = new Float32Array(people.length * 3 + standPositions.length);

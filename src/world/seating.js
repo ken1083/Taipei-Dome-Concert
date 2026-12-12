@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { materials } from "./materials.js";
 import { polarBand, polarRing } from "./helpers.js";
 import { AISLES, TIERS, behindStage, behindY, maxRows, rowAt } from "./layout.js";
+import { chunkedInstances, groupByChunk } from "./chunks.js";
 
 const SEAT_PITCH = .5;
 const AISLE_WIDTH = 1.15;
@@ -143,7 +144,7 @@ export function buildSeating(scene) {
         dummy.updateMatrix();
         matrices.push(dummy.matrix.clone());
         if (behindStage(angle)) {
-          emptyMatrices.push(dummy.matrix);
+          emptyMatrices.push(matrices[matrices.length - 1]);
           colors.push(palette.covered);
           return;
         }
@@ -180,18 +181,14 @@ export function buildSeating(scene) {
     }
   }
 
-  const seatShell = new THREE.InstancedMesh(models.shell, materials.seat, matrices.length);
-  // A fan stands in every sold seat and hides its frame: drawing those frames cost about a million triangles a frame.
-  const seatFrame = new THREE.InstancedMesh(models.frame, materials.seatFrame, emptyMatrices.length);
-  emptyMatrices.forEach((matrix, i) => seatFrame.setMatrixAt(i, matrix));
-  matrices.forEach((matrix, i) => {
-    seatShell.setMatrixAt(i, matrix);
-    seatShell.setColorAt(i, color.copy(colors[i]));
+  const at = list => i => [list[i].elements[12], list[i].elements[14]];
+  chunkedInstances(scene, models.shell, materials.seat, groupByChunk(matrices.length, at(matrices)), (mesh, slot, i) => {
+    mesh.setMatrixAt(slot, matrices[i]);
+    mesh.setColorAt(slot, color.copy(colors[i]));
   });
-  seatShell.instanceMatrix.needsUpdate = true;
-  seatFrame.instanceMatrix.needsUpdate = true;
-  seatShell.instanceColor.needsUpdate = true;
-  scene.add(seatShell, seatFrame);
+  // A fan stands in every sold seat and hides its frame: drawing those frames cost about a million triangles a frame.
+  chunkedInstances(scene, models.frame, materials.seatFrame, groupByChunk(emptyMatrices.length, at(emptyMatrices)),
+    (mesh, slot, i) => mesh.setMatrixAt(slot, emptyMatrices[i]));
 
   const concreteMaterial = new THREE.MeshStandardMaterial({ color: "#5d5f5f", roughness: .9, side: THREE.DoubleSide });
   const platformMesh = new THREE.Mesh(mergeGeometries(platformGeometries, false), concreteMaterial);

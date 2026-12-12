@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { STAGE_SHIFT } from "./layout.js";
+import { chunkedInstances, groupByChunk } from "./chunks.js";
 
 // One light stick per audience member, animated entirely on the GPU: tens of thousands of sticks cost one draw call
 // and no per-frame CPU work. Colour and motion come from the mode below; values above 1 feed the bloom pass.
@@ -73,29 +74,34 @@ export function buildLightSticks(scene, holders, random) {
       uPalette: { value: PALETTE.map(hex => new THREE.Color(hex)) }
     }
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
-  const data = new Float32Array(count * 4);
   const matrix = new THREE.Matrix4();
   const scale = new THREE.Vector3();
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
+  const data = new Float32Array(count * 4);
   for (let i = 0; i < count; i += 1) {
-    const x = holders[i * 3], y = holders[i * 3 + 1], z = holders[i * 3 + 2];
-    position.set(x, y, z);
-    scale.setScalar(.84 + random() * .5);
-    mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
+    const x = holders[i * 3], z = holders[i * 3 + 2];
     data.set([Math.atan2(z, x), Math.hypot(x, z - STAGE_SHIFT + 46), random(), random()], i * 4);
   }
-  geometry.setAttribute("aData", new THREE.InstancedBufferAttribute(data, 4));
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.frustumCulled = false; // instances span the whole bowl; the base geometry's bounds would cull them wrongly
-  scene.add(mesh);
+  // Chunked for frustum culling, each chunk with its own copy of the per-stick data. The shader sways, raises
+  // and widens sticks, so the bounds get a 3 m margin.
+  const meshes = chunkedInstances(scene, indices => {
+    const chunkGeometry = geometry.clone();
+    const chunkData = new Float32Array(indices.length * 4);
+    indices.forEach((i, slot) => chunkData.set(data.subarray(i * 4, i * 4 + 4), slot * 4));
+    chunkGeometry.setAttribute("aData", new THREE.InstancedBufferAttribute(chunkData, 4));
+    return chunkGeometry;
+  }, material, groupByChunk(count, i => [holders[i * 3], holders[i * 3 + 2]]), (mesh, slot, i) => {
+    position.set(holders[i * 3], holders[i * 3 + 1], holders[i * 3 + 2]);
+    scale.setScalar(.84 + random() * .5);
+    mesh.setMatrixAt(slot, matrix.compose(position, rotation, scale));
+  }, 3);
 
   const u = material.uniforms;
   return {
     count,
     setMode(name) {
-      mesh.visible = name !== "off";
+      for (const mesh of meshes) mesh.visible = name !== "off";
       u.uMode.value = Math.max(0, STICK_MODES.indexOf(name));
     },
     setColor(hex) { u.uColor.value.set(hex); },
