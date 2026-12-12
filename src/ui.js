@@ -21,7 +21,35 @@ export function setupUI(walker, audio) {
   // Safari pinch-zooms the page even on a no-zoom viewport; the scene owns every gesture.
   for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, event => event.preventDefault());
 
-  // Location chip + drawer: the station picker. Esc toggles it; tapping the scene closes it.
+  // Seat map: stage at the top, the rock zone and three tiers fanning out below, one focusable segment per station.
+  const ZONE_KEYS = ["l", "cl", "c", "cr", "r"];
+  const RINGS = [["rock", 62, 132, ["l", "c", "r"]], ["lower", 144, 196, ZONE_KEYS], ["middle", 206, 256, ZONE_KEYS], ["upper", 266, 318, ZONE_KEYS]];
+  const point = (r, degrees) => {
+    const a = degrees * Math.PI / 180;
+    return `${(280 + r * Math.cos(a)).toFixed(1)} ${(30 + r * Math.sin(a)).toFixed(1)}`;
+  };
+  let seats = '<rect class="seat-stage" x="220" y="6" width="120" height="30" rx="6"></rect><text class="seat-stage-label" x="280" y="21">主舞台</text>';
+  for (const [group, r0, r1, keys] of RINGS) {
+    const step = 116 / keys.length;
+    keys.forEach((key, i) => {
+      // i = 0 is the seats' own left (facing the stage at the top), so it is drawn on the left: the larger angle.
+      const end = 148 - i * step - 1.4, start = 148 - (i + 1) * step + 1.4;
+      const station = walker.stations.find(item => item.id === `${group}-${key}`);
+      const [tier, zone] = station.label.split(" · ");
+      const [x, y] = point((r0 + r1) / 2, (start + end) / 2).split(" ");
+      seats += `<g class="seat" role="button" tabindex="0" data-station="${station.id}" aria-label="${station.label}"><path d="M${point(r1, start)} A${r1} ${r1} 0 0 1 ${point(r1, end)} L${point(r0, end)} A${r0} ${r0} 0 0 0 ${point(r0, start)}Z"></path><text x="${x}" y="${y}">${i === keys.length >> 1 ? `${tier} ${zone}` : zone}</text></g>`;
+    });
+  }
+  $("#seat-map").innerHTML = seats;
+  const SEAT_NOTES = { stage: "可在舞台、延伸台和 B 舞台走動", best: "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
+  const showSeatCard = (station, preview) => {
+    $("#seat-card-label").textContent = preview ? "點一下前往" : "你現在的位置";
+    $("#seat-name").textContent = station.label;
+    $("#seat-desc").textContent = SEAT_NOTES[station.group] + (/-[lr]$/.test(station.id) ? "，斜看舞台" : "");
+    $(".seat-card").classList.toggle("preview", preview);
+  };
+
+  // Location chip + seat-map dialog. Esc or L toggles it; the close button, the backdrop or the scene closes it.
   const setHudOpen = open => {
     hud.classList.toggle("open", open);
     hudToggle.setAttribute("aria-expanded", String(open));
@@ -34,6 +62,13 @@ export function setupUI(walker, audio) {
     }
   };
   hud.addEventListener("keydown", event => {
+    // Map segments are SVG, which has no native button behaviour: Enter and Space pick them.
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches?.(".seat")) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      return;
+    }
     const index = stationButtons.indexOf(document.activeElement);
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (index < 0 || !step) return;
@@ -42,6 +77,8 @@ export function setupUI(walker, audio) {
     stationButtons[(index + step + stationButtons.length) % stationButtons.length].focus();
   });
   hudToggle.addEventListener("click", () => setHudOpen(!hud.classList.contains("open")));
+  $("#hud-close").addEventListener("click", () => setHudOpen(false));
+  hud.addEventListener("click", event => { if (event.target === hud) setHudOpen(false); }); // the backdrop is hud::before
   canvas.addEventListener("pointerdown", () => { if (hud.classList.contains("open")) setHudOpen(false); });
 
   const showNotice = message => {
@@ -53,17 +90,30 @@ export function setupUI(walker, audio) {
 
   // Stations: one picker in the drawer; Q / E and LB / RB step through them in order.
   const stationButtons = [...document.querySelectorAll("[data-station]")];
-  const goTo = id => {
-    const label = walker.goTo(id);
-    if (!label) return;
-    $("#location").textContent = label;
+  const markStation = id => {
     for (const button of stationButtons) {
       button.classList.toggle("active", button.dataset.station === id);
       button.setAttribute("aria-pressed", String(button.dataset.station === id));
     }
+    showSeatCard(walker.station, false);
+  };
+  const goTo = id => {
+    const label = walker.goTo(id);
+    if (!label) return;
+    $("#location").textContent = label;
+    markStation(id);
     document.body.classList.toggle("on-stage", id === "stage");
   };
+  markStation(walker.station.id);
   for (const button of stationButtons) {
+    // Hover or focus previews the spot in the card; leaving shows the current spot again.
+    const preview = () => {
+      const station = walker.stations.find(item => item.id === button.dataset.station);
+      showSeatCard(station, station.id !== walker.station.id);
+    };
+    button.addEventListener("pointerenter", preview);
+    button.addEventListener("focus", preview);
+    for (const type of ["pointerleave", "blur"]) button.addEventListener(type, () => showSeatCard(walker.station, false));
     button.addEventListener("click", () => {
       goTo(button.dataset.station);
       setHudOpen(false);
@@ -105,7 +155,7 @@ export function setupUI(walker, audio) {
     helpLayer.classList.toggle("open", open);
     helpLayer.setAttribute("aria-hidden", String(!open));
     helpToggle.setAttribute("aria-expanded", String(open));
-    helpToggle.setAttribute("aria-label", `${open ? "關閉" : "打開"}操作指南（H）`);
+    helpToggle.setAttribute("aria-label", `${open ? "關閉" : "打開"}設定與操作指南（H）`);
     document.body.classList.toggle("help-open", open);
     walker.inputPaused = open;
     if (open) {
@@ -219,7 +269,8 @@ export function setupUI(walker, audio) {
     }
   });
 
-  $("#intro-media").addEventListener("click", () => $("#media-toggle").click());
+  // The main action on the title screen: go in and open the playlist so the files land in the venue straight away.
+  $("#intro-media").addEventListener("click", () => { $("#enter").click(); $("#media-toggle").click(); });
   $("#enter").addEventListener("click", () => {
     intro.classList.add("hidden");
     hud.classList.add("visible");
@@ -229,7 +280,7 @@ export function setupUI(walker, audio) {
     setHudOpen(false);
     walker.activate();
     if (document.body.dataset.input === "touch") {
-      showNotice("拖動畫面環視 · 左上選位置");
+      showNotice("拖曳畫面環視 · 左上換位置");
     } else {
       // Key hint fades after a few seconds, as in most PC games; the full list stays in the guide (H).
       controlsHint.classList.add("visible");
@@ -264,7 +315,8 @@ export function setupUI(walker, audio) {
 
   soundButton.addEventListener("click", async () => {
     const enabled = await audio.toggle();
-    soundButton.innerHTML = `${icon(enabled ? "volume" : "volume-off")}<span>${enabled ? "音效開" : "音效"}</span><kbd>N</kbd>`;
+    soundButton.innerHTML = icon(enabled ? "volume" : "volume-off");
+    soundButton.dataset.tip = enabled ? "環境音：開 · N" : "環境音 · N";
     soundButton.setAttribute("aria-label", enabled ? "關閉環境音" : "開啟環境音");
   });
 

@@ -33,40 +33,64 @@
         </a>
         <div class="status"><i></i> VENUE PLAYER <span>·</span> LOCAL FILES ONLY</div>
         <div class="topbar-actions">
-          <button id="media-toggle" class="icon-button media-toggle" type="button" aria-label="打開演出媒體播放器（M）" aria-controls="media-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>媒體</span><kbd>M</kbd></button>
-          <button id="help-toggle" class="icon-button help-toggle" type="button" aria-label="打開操作指南（H）" aria-controls="help-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>操作指南</span><kbd>H</kbd></button>
-          <button id="hide-ui" class="icon-button" type="button" aria-label="隱藏介面（U）"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg><span>隱藏介面</span><kbd>U</kbd></button>
-          <button id="fullscreen" class="icon-button" type="button" aria-label="全螢幕" hidden><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg><span>全螢幕</span><kbd>F</kbd></button>
-          <button id="sound" class="icon-button" type="button" aria-label="開啟環境音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"/></svg><span>音效</span><kbd>N</kbd></button>
+          <button id="media-toggle" class="icon-button media-toggle" type="button" aria-label="打開播放清單（M）" aria-controls="media-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>播放清單</span><kbd>M</kbd></button>
+          <span class="topbar-sep" aria-hidden="true"></span>
+          <button id="help-toggle" class="icon-button help-toggle tip" type="button" data-tip="設定與操作指南 · H" aria-label="打開設定與操作指南（H）" aria-controls="help-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+          <button id="sound" class="icon-button tip" type="button" data-tip="環境音 · N" aria-label="開啟環境音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"/></svg></button>
+          <button id="hide-ui" class="icon-button tip" type="button" data-tip="隱藏介面 · U" aria-label="隱藏介面（U）"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button>
+          <button id="fullscreen" class="icon-button tip" type="button" data-tip="全螢幕 · F" aria-label="全螢幕" hidden><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
         </div>
       </header>
       <section class="intro" id="intro">
         <p class="eyebrow">TAIPEI DOME · VENUE PLAYER</p>
         <h1>把你的音樂，<br>放進大巨蛋。</h1>
-        <p class="intro-copy">選一個位置：舞台上、搖滾區或看台。播放本機的音樂和影片，聲音從場館音響傳來，影片投上大螢幕，滿場螢光棒跟著節奏。<br>檔案只在這個分頁播放，不上傳、不保存。</p>
+        <p class="intro-copy">聲音從場館音響傳出來，影片投上大螢幕，滿場螢光棒跟著你的節奏亮。</p>
         <div class="intro-actions">
-          <button id="enter" class="primary-button" type="button"><span>進入場館</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          <button id="intro-media" class="secondary-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span>選擇音樂或影片</span></button>
+          <button id="intro-media" class="primary-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>選擇音樂或影片</span></button>
+          <button id="enter" class="secondary-button" type="button"><span>先進場逛逛</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
-        <p class="intro-hint">也可以直接把檔案拖進畫面</p>
+        <p class="intro-hint">也可以直接把檔案拖進這個畫面</p>
+        <ol class="intro-steps">
+          <li><b>01</b><strong>選檔案</strong><small>音樂、影片、字幕都可以</small></li>
+          <li><b>02</b><strong>選位置</strong><small>舞台上、搖滾區或看台</small></li>
+          <li><b>03</b><strong>開演</strong><small>燈光自動跟著音樂走</small></li>
+        </ol>
         <p class="ios-tip" id="ios-tip" hidden>iPhone 小技巧：Safari 的「分享」→「加入主畫面」，從主畫面打開就是全螢幕，沒有網址列。</p>
+        <p class="intro-privacy">檔案只在這個分頁播放，不上傳、不保存</p>
         <ul class="input-chips" aria-label="支援的操作方式"><li><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg>鍵盤滑鼠</li><li><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg>觸控</li><li><svg class="icon" aria-hidden="true"><use href="#i-gamepad"/></svg>Xbox / PS 手柄</li></ul>
       </section>
       <aside class="hud" id="hud" aria-label="位置選單">
         <button id="hud-toggle" class="hud-chip" type="button" aria-expanded="false" aria-controls="hud-drawer">
-          <span class="hud-chip-pin"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></span><span id="location">舞台上</span><span class="hud-chip-caret"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+          <span class="hud-chip-pin"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></span><span class="hud-chip-text"><small>你在</small><span id="location">舞台上</span></span><span class="hud-chip-action">換位置</span><kbd class="kbm-only">L</kbd>
         </button>
-        <div class="hud-drawer" id="hud-drawer">
-        <div class="station-picker" aria-label="選擇位置"><button class="station-wide active" type="button" data-station="stage"><svg class="icon" aria-hidden="true"><use href="#i-stage"/></svg><span><strong>舞台上</strong><small>可在舞台、延伸台和 B 舞台走動</small></span></button><div class="station-group"><span>搖滾區</span><div class="station-seg seg-3"><button type="button" data-station="rock-l" aria-label="搖滾區 左">左</button><button type="button" data-station="rock-c" aria-label="搖滾區 中">中</button><button type="button" data-station="rock-r" aria-label="搖滾區 右">右</button></div></div><div class="station-group"><span>下層</span><div class="station-seg seg-5"><button type="button" data-station="lower-l" aria-label="下層 左">左</button><button type="button" data-station="lower-cl" aria-label="下層 中左">中左</button><button type="button" data-station="lower-c" aria-label="下層 中">中</button><button type="button" data-station="lower-cr" aria-label="下層 中右">中右</button><button type="button" data-station="lower-r" aria-label="下層 右">右</button></div></div><div class="station-group"><span>中層</span><div class="station-seg seg-5"><button type="button" data-station="middle-l" aria-label="中層 左">左</button><button type="button" data-station="middle-cl" aria-label="中層 中左">中左</button><button type="button" data-station="middle-c" aria-label="中層 中">中</button><button type="button" data-station="middle-cr" aria-label="中層 中右">中右</button><button type="button" data-station="middle-r" aria-label="中層 右">右</button></div></div><div class="station-group"><span>上層</span><div class="station-seg seg-5"><button type="button" data-station="upper-l" aria-label="上層 左">左</button><button type="button" data-station="upper-cl" aria-label="上層 中左">中左</button><button type="button" data-station="upper-c" aria-label="上層 中">中</button><button type="button" data-station="upper-cr" aria-label="上層 中右">中右</button><button type="button" data-station="upper-r" aria-label="上層 右">右</button></div></div><button class="station-wide" type="button" data-station="best"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span><strong>最佳觀影位</strong><small>混音台後方，正對主螢幕</small></span></button></div>
-        <button class="cinema-button" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span>觀影模式</span><kbd class="kbm-only">T</kbd></button>
-        <div class="hud-drawer-foot">
-          <button id="control-note" class="control-note" type="button" aria-controls="help-layer"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>操作指南 <kbd class="kbm-only">H</kbd></button>
-          <button id="exit" class="text-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>回到開場</button>
-        </div>
+        <div class="hud-drawer" id="hud-drawer" role="dialog" aria-labelledby="seat-title">
+          <div class="seat-head">
+            <div><h2 id="seat-title">換位置</h2><p>點座位圖直接前往，或選快速位置。</p></div>
+            <button id="hud-close" class="help-close" type="button" aria-label="關閉位置選單（Esc）"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="seat-body">
+            <div class="seat-map-card">
+              <!-- ui.js draws one focusable segment per seat station into this map. -->
+              <svg id="seat-map" class="seat-map" viewBox="0 0 560 360" role="group" aria-label="座位圖：舞台在上方，往下依序是搖滾區、下層、中層、上層"></svg>
+              <div class="seat-legend"><span><i class="lg-here"></i>你現在的位置</span><span><i class="lg-free"></i>可選</span><span class="seat-legend-note">越下面離舞台越遠、越高</span></div>
+            </div>
+            <div class="seat-side">
+              <div class="seat-card" aria-live="polite"><span class="seat-card-label" id="seat-card-label">你現在的位置</span><strong id="seat-name">舞台上</strong><small id="seat-desc">可在舞台、延伸台和 B 舞台走動</small></div>
+              <span class="seat-side-title">快速位置</span>
+              <button class="station-wide active" type="button" data-station="stage"><svg class="icon" aria-hidden="true"><use href="#i-stage"/></svg><span><strong>舞台上</strong><small>可在舞台、延伸台和 B 舞台走動</small></span></button>
+              <button class="station-wide" type="button" data-station="best"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span><strong>最佳觀影位</strong><small>混音台後方，正對主螢幕</small></span></button>
+              <button class="cinema-button" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>主螢幕佔滿畫面，介面全部隱藏</small></span><kbd class="kbm-only">T</kbd></button>
+            </div>
+          </div>
+          <div class="hud-drawer-foot">
+            <span class="seat-tip kbm-only">在場內按 <kbd>1</kbd>–<kbd>5</kbd> 直接切換，不用打開這裡</span>
+            <button id="control-note" class="control-note" type="button" aria-controls="help-layer"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>操作指南 <kbd class="kbm-only">H</kbd></button>
+            <button id="exit" class="text-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>回到開場</button>
+          </div>
         </div>
       </aside>
       <div class="controls-hint" id="controls-hint" aria-hidden="true">
-        <span class="hint-set kbm-only"><span class="hint"><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg>點畫面後移動滑鼠環視</span><span class="hint"><kbd>Q</kbd><kbd>E</kbd><kbd>1</kbd>–<kbd>5</kbd>換位置</span><span class="hint"><kbd>L</kbd>位置選單</span><span class="hint on-stage-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>舞台上走動</span><span class="hint on-stage-only"><kbd>Shift</kbd>跑</span><span class="hint on-stage-only"><kbd>+</kbd><kbd>−</kbd>或<kbd>R</kbd><kbd>C</kbd>升降</span><span class="hint"><kbd>Space</kbd>跳</span><span class="hint"><kbd>Esc</kbd>選單</span></span>
+        <span class="hint-set kbm-only"><span class="hint"><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg>點畫面，移動滑鼠環視</span><span class="hint"><kbd>L</kbd>換位置<span class="hint-sep">·</span><kbd>1</kbd>–<kbd>5</kbd>快速切換</span><span class="hint on-stage-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>舞台上走動<span class="hint-sep">·</span><kbd>Shift</kbd>跑</span><span class="hint"><kbd>H</kbd>全部操作</span></span>
         <span class="hint-set pad-only"><span class="hint"><kbd class="pad">R</kbd>環視</span><span class="hint"><kbd class="pad">LB</kbd><kbd class="pad">RB</kbd>換位置</span><span class="hint on-stage-only"><kbd class="pad">L</kbd>舞台上走動</span><span class="hint"><kbd class="pad pad-a">A</kbd>跳</span></span>
       </div>
       <div class="help-layer" id="help-layer" aria-hidden="true">
@@ -120,22 +144,24 @@
         <button id="media-backdrop" class="media-backdrop" type="button" tabindex="-1" aria-label="關閉演出媒體播放器"></button>
         <aside class="media-panel" id="media-panel" role="dialog" aria-modal="true" aria-labelledby="media-title" tabindex="-1">
           <header class="media-head">
-            <div><p class="eyebrow">YOUR LOCAL MEDIA</p><h2 id="media-title">演出播放台</h2><p>把自己的音樂和畫面帶進場館。</p></div>
-            <button id="media-close" class="media-close" type="button" aria-label="關閉媒體播放台"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+            <h2 id="media-title">播放清單</h2>
+            <kbd class="kbm-only">M</kbd>
+            <button id="media-close" class="media-close" type="button" aria-label="關閉播放清單"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </header>
           <div class="media-tabs" role="tablist" aria-label="媒體類型">
-            <button id="media-tab-audio" class="media-tab" type="button" role="tab" aria-selected="true" aria-controls="media-audio" data-media-tab="audio"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>本地音樂</span></button>
-            <button id="media-tab-video" class="media-tab" type="button" role="tab" aria-selected="false" aria-controls="media-video" data-media-tab="video"><svg class="icon" aria-hidden="true"><use href="#i-screen-play"/></svg><span>舞台影片</span></button>
+            <button id="media-tab-audio" class="media-tab" type="button" role="tab" aria-selected="true" aria-controls="media-audio" data-media-tab="audio"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>音樂</span><span class="tab-count" id="track-count">0</span></button>
+            <button id="media-tab-video" class="media-tab" type="button" role="tab" aria-selected="false" aria-controls="media-video" data-media-tab="video"><svg class="icon" aria-hidden="true"><use href="#i-screen-play"/></svg><span>影片</span><span class="tab-count" id="video-count">0</span></button>
           </div>
           <section class="media-content" id="media-audio" role="tabpanel" aria-labelledby="media-tab-audio" data-media-content="audio">
-            <button id="audio-choose" class="media-pick" type="button"><span class="pick-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><strong>新增本地音訊</strong><small>可一次選擇多首，建立暫存播放清單</small></span></button>
-            <input id="audio-files" class="visually-hidden" type="file" accept="audio/*" multiple aria-label="選擇本地音訊檔案">
-            <div class="track-list-wrap"><div class="media-section-title"><strong>播放清單</strong><span id="track-count">0 首</span></div><div class="track-list" id="track-list"><p class="empty-list">尚未新增曲目</p></div></div>
             <div class="media-player">
-              <div class="now-playing"><span class="playing-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg></span><div><strong id="audio-name">尚未選擇曲目</strong><small id="audio-state">選擇音訊檔案，建立播放清單</small></div></div>
+              <div class="now-playing"><span class="playing-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg></span><div><small id="audio-state">選擇音訊檔案，建立播放清單</small><strong id="audio-name">尚未選擇曲目</strong></div></div>
               <div class="seek-line"><span id="audio-current">0:00</span><input id="audio-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="音樂播放進度"><span id="audio-duration">0:00</span></div>
-              <div class="transport-row"><button id="audio-previous" class="transport-button" type="button" aria-label="上一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="audio-play" class="transport-play" type="button" aria-label="播放音樂" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放</span></button><button id="audio-next" class="transport-button" type="button" aria-label="下一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="audio-shuffle" class="transport-button loop-button" type="button" aria-label="隨機播放關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button id="audio-loop" class="transport-button loop-button" type="button" aria-label="循環關閉（點擊切換）" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+              <div class="transport-row"><button id="audio-shuffle" class="transport-button loop-button" type="button" aria-label="隨機播放關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button id="audio-previous" class="transport-button" type="button" aria-label="上一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="audio-play" class="transport-play" type="button" aria-label="播放音樂" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放</span></button><button id="audio-next" class="transport-button" type="button" aria-label="下一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="audio-loop" class="transport-button loop-button" type="button" aria-label="循環關閉（點擊切換）" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
             </div>
+            <button id="audio-choose" class="media-pick" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入音樂</strong><small>可一次選多首 · 也可以拖進畫面</small></button>
+            <input id="audio-files" class="visually-hidden" type="file" accept="audio/*" multiple aria-label="選擇本地音訊檔案">
+            <div class="track-list" id="track-list" aria-label="曲目"><p class="empty-list">尚未加入曲目</p></div>
+            <details class="media-more"><summary><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>聲音設定<small>音量、場館混響、音量平衡</small></summary>
             <div class="volume-grid">
               <label><span>總音量</span><input id="master-volume" type="range" min="0" max="1" step="0.01" value="1"><output id="master-volume-value">100%</output></label>
               <label><span>音樂</span><input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.82"><output id="music-volume-value">82%</output></label>
@@ -144,37 +170,50 @@
             </div>
             <label class="sync-option level-option"><input id="pure-sound" type="checkbox"><span><strong>原音播放</strong><small>檔案原本的聲音：不經過場館音響、不加混響、不調音量，只受主音量控制</small></span></label>
             <label class="sync-option level-option"><input id="volume-balance" type="checkbox" checked><span><strong>音量平衡</strong><small>自動拉近大聲和小聲的檔案（音樂與影片都適用）</small></span></label>
+            </details>
           </section>
           <section class="media-content" id="media-video" role="tabpanel" aria-labelledby="media-tab-video" data-media-content="video" hidden>
-            <button id="video-choose" class="media-pick" type="button"><span class="pick-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><strong>新增本地影片</strong><small>可一次選擇多部，依序投到舞台 LED 螢幕</small></span></button>
+            <div class="media-player video-player">
+              <div class="now-playing"><span class="playing-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-screen-play"/></svg></span><div><small id="video-state">支援狀況由目前瀏覽器與裝置決定</small><strong id="video-name">尚未選擇影片</strong></div></div>
+              <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>
+              <div class="transport-row"><button id="video-previous" class="transport-button" type="button" aria-label="上一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放影片</span></button><button id="video-next" class="transport-button" type="button" aria-label="下一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+            </div>
+            <button id="video-choose" class="media-pick" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入影片</strong><small>可一次選多部，依序投上大螢幕</small></button>
             <input id="video-file" class="visually-hidden" type="file" accept="video/*" multiple aria-label="選擇本地影片檔案">
-            <div class="track-list-wrap"><div class="media-section-title"><strong>影片清單</strong><span id="video-count">0 部</span></div><div class="track-list" id="video-list"><p class="empty-list">尚未新增影片</p></div></div>
-            <div class="video-preview-card"><div class="video-preview-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-screen-play"/></svg></div><div><strong id="video-name">尚未選擇影片</strong><small id="video-state">支援狀況由目前瀏覽器與裝置決定</small></div></div>
+            <div class="track-list" id="video-list" aria-label="影片"><p class="empty-list">尚未加入影片</p></div>
+            <button class="cinema-button media-cinema" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>坐到最佳位置，主螢幕佔滿畫面</small></span><kbd class="kbm-only">T</kbd></button>
+            <details class="media-more"><summary><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>螢幕與字幕<small>播放到哪些螢幕、音量、字幕</small></summary>
             <label class="screen-target-label" for="video-target">播放到</label>
             <select id="video-target" class="screen-target"><option value="all">主螢幕和側螢幕</option><option value="main">僅主螢幕</option><option value="side">僅側螢幕</option></select>
             <label class="screen-target-label" for="screen-layout">螢幕配置</label>
             <select id="screen-layout" class="screen-target"><option value="five">五面螢幕</option><option value="big">三面大螢幕</option><option value="giant">單一巨幕（依影片比例）</option></select>
             <label class="sync-option"><input id="sync-audio" type="checkbox"><span><strong>同步目前音樂曲目</strong><small>勾選後，音樂與影片會一起播放和跳轉</small></span></label>
-            <div class="media-player video-player">
-              <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>
-              <div class="transport-row"><button id="video-previous" class="transport-button" type="button" aria-label="上一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放影片</span></button><button id="video-next" class="transport-button" type="button" aria-label="下一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
-            </div>
-            <button class="cinema-button media-cinema" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span>觀影模式：坐到最佳位置看大螢幕</span><kbd class="kbm-only">T</kbd></button>
             <div class="volume-grid video-volumes"><label><span>影片音量</span><input id="stage-volume" type="range" min="0" max="1" step="0.01" value="0.82"><output id="stage-volume-value">82%</output></label></div>
             <div class="caption-row"><label class="caption-pick" for="caption-file"><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg>新增字幕（.srt / .vtt）</label><input id="caption-file" class="visually-hidden" type="file" accept=".vtt,.srt,text/vtt" aria-label="選擇 SRT 或 WebVTT 字幕檔案"><span id="caption-name">選填</span></div>
+            </details>
           </section>
           <div class="media-status" id="media-status" role="status" aria-live="polite">點擊播放後，媒體才會開始播放。</div>
-          <div class="media-footer"><p><strong>僅限本機使用</strong>檔案只在目前瀏覽器分頁播放，不會上傳或寫入專案。清除、重新整理或關閉頁面後，需要重新選擇。</p><button id="media-clear" class="media-clear" type="button" disabled>清除已選媒體</button></div>
-          <p class="media-shortcut kbm-only"><kbd>M</kbd> 開啟媒體播放台 <span>·</span> <kbd>Esc</kbd> 關閉</p>
+          <div class="media-footer"><p>檔案只在這個分頁播放，不上傳、不保存。</p><button id="media-clear" class="media-clear" type="button" disabled>清空清單</button></div>
         </aside>
       </div>
       <audio id="local-audio-source" class="media-source" preload="metadata"></audio>
       <video id="local-video-source" class="media-source" playsinline preload="metadata"></video>
       <div class="media-caption" id="media-caption" role="region" aria-label="影片字幕" aria-live="polite" hidden></div>
-      <div class="now-playing-chip" id="now-playing" hidden>
-        <button id="now-play" class="now-play" type="button" aria-label="播放"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
-        <button id="now-open" class="now-open" type="button" aria-label="打開媒體播放台"><span class="now-eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="now-title"></span></button>
-      </div>
+      <section class="now-bar" id="now-playing" aria-label="正在播放" hidden>
+        <button id="now-open" class="now-open" type="button" aria-label="打開播放清單（M）">
+          <span class="now-cover" aria-hidden="true"><span class="now-eq"><i></i><i></i><i></i><i></i></span></span>
+          <span class="now-text"><span class="now-title-row"><strong id="now-title"></strong><span class="now-badge" id="now-badge" hidden>燈光跟拍</span></span><small id="now-sub"></small></span>
+        </button>
+        <div class="now-transport">
+          <button id="now-shuffle" class="now-btn" type="button" aria-label="隨機播放"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+          <button id="now-prev" class="now-btn" type="button" aria-label="上一首（[）"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+          <button id="now-play" class="now-play" type="button" aria-label="播放（P）"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
+          <button id="now-next" class="now-btn" type="button" aria-label="下一首（]）"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+          <button id="now-loop" class="now-btn" type="button" aria-label="循環"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button>
+        </div>
+        <label class="now-volume"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><input id="now-volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="總音量"></label>
+        <div class="now-seek"><span id="now-current">0:00</span><input id="now-seek" type="range" min="0" max="1000" value="0" aria-label="播放進度"><span id="now-duration">0:00</span></div>
+      </section>
       <button id="ui-reveal" class="ui-reveal" type="button" aria-label="顯示介面（U）"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>顯示介面 <kbd class="kbm-only">U</kbd></button>
       <button id="cinema-exit" class="cinema-exit" type="button"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>退出觀影 <kbd class="kbm-only">Esc</kbd></button>
       <div class="drop-hint" aria-hidden="true"><div><span class="drop-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></span><strong>放開以加入</strong><small>音訊加入播放清單 · 影片投上大螢幕 · .srt / .vtt 作為字幕<br>檔案只在本機播放，不上傳、不保存</small></div></div>

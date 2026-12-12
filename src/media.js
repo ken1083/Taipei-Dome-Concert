@@ -169,6 +169,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopImmediatePropagation(); // ui.js listens on document too: Esc there would open the seat picker
       setPanelOpen(false);
       return;
     }
@@ -205,11 +206,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const renderTracks = () => {
     const list = $("#track-list");
     list.replaceChildren();
-    $("#track-count").textContent = `${tracks.length} 首`;
+    $("#track-count").textContent = tracks.length;
     if (!tracks.length) {
       const empty = document.createElement("p");
       empty.className = "empty-list";
-      empty.textContent = "尚未新增曲目";
+      empty.textContent = "尚未加入曲目";
       list.append(empty);
     } else {
       tracks.forEach((track, index) => {
@@ -274,6 +275,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     updateSyncAvailability();
     updateClearButton();
     updateAudioButton();
+    showNow(); // order or count changed: the bar's "next track" line follows
   };
 
   const updateAudioProgress = () => {
@@ -496,6 +498,14 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     shuffleButton.setAttribute("aria-label", `隨機播放${shuffle ? "開啟" : "關閉"}`);
     shuffleButton.title = shuffle ? "隨機播放：開" : "隨機播放：關";
     shuffleButton.classList.toggle("active", shuffle);
+    // The now-playing bar mirrors both mode buttons.
+    for (const [from, to] of [[loop, $("#now-loop")], [shuffleButton, $("#now-shuffle")]]) {
+      to.innerHTML = from.innerHTML;
+      to.classList.toggle("active", from.classList.contains("active"));
+      to.setAttribute("aria-pressed", from.getAttribute("aria-pressed"));
+      to.setAttribute("aria-label", from.getAttribute("aria-label"));
+    }
+    showNow();
   };
   $("#audio-loop").addEventListener("click", () => {
     repeatMode = { off: "all", all: "one", one: "off" }[repeatMode];
@@ -553,11 +563,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const renderVideos = () => {
     const list = $("#video-list");
     list.replaceChildren();
-    $("#video-count").textContent = `${videos.length} 部`;
+    $("#video-count").textContent = videos.length;
     if (!videos.length) {
       const empty = document.createElement("p");
       empty.className = "empty-list";
-      empty.textContent = "尚未新增影片";
+      empty.textContent = "尚未加入影片";
       list.append(empty);
     }
     videos.forEach((video, index) => {
@@ -869,7 +879,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     showNow();
   });
 
-  // Now-playing chip (top centre, small) and shared transport used by the chip, keys and the OS media controls.
+  // Now-playing bar (bottom centre) and shared transport used by the bar, keys and the OS media controls.
   const nowChip = $("#now-playing");
   const nowTitle = $("#now-title");
   const nowPlay = $("#now-play");
@@ -890,21 +900,68 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (activeTrack < 0) return;
     $(direction > 0 ? "#audio-next" : "#audio-previous").click();
   };
+  // The bar follows the video when one plays on its own (or nothing else is loaded), otherwise the music.
+  const showingVideo = () => !videoElement.paused || (activeTrack < 0 && Boolean(videoUrl));
+  const stripExtension = name => name.replace(/\.[^.\s]{1,5}$/, "");
+  const updateNowProgress = () => {
+    const source = showingVideo() ? videoElement : audioElement;
+    const duration = source.duration;
+    const valid = Number.isFinite(duration) && duration > 0;
+    const seek = $("#now-seek");
+    $("#now-current").textContent = formatTime(source.currentTime);
+    $("#now-duration").textContent = valid ? formatTime(duration) : "0:00";
+    seek.value = valid ? String(Math.round(source.currentTime / duration * 1000)) : "0";
+    seek.disabled = !valid;
+    paintRange(seek);
+  };
   const showNow = () => {
-    const title = !videoElement.paused || (activeTrack < 0 && videoUrl) ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
+    const video = showingVideo();
+    const title = video ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
     nowChip.hidden = !title;
-    nowTitle.textContent = title;
+    document.body.classList.toggle("has-now", Boolean(title));
+    nowTitle.textContent = stripExtension(title);
+    // Shuffle picks the next track at random, so only a straight playlist can name it.
+    const next = !video && !shuffle && activeTrack >= 0 ? upcoming() : -1;
+    $("#now-sub").textContent = video
+      ? `影片 · 第 ${activeVideo + 1} 部，共 ${videos.length} 部`
+      : activeTrack >= 0 ? `第 ${activeTrack + 1} 首，共 ${tracks.length} 首${next >= 0 && next !== activeTrack ? ` · 下一首：${stripExtension(tracks[next].name)}` : ""}` : "";
+    $("#now-shuffle").hidden = video;
+    $("#now-loop").hidden = video;
+    $("#now-badge").hidden = !(playing() && $("#light-reactive").checked);
     nowPlay.innerHTML = icon(playing() ? "pause" : "play");
     document.body.classList.toggle("media-playing", playing());
     const musicOnly = !audioElement.paused && videoElement.paused && activeTrack >= 0;
     stage.showNowPlaying($("#screen-now-playing").checked && musicOnly ? tracks[activeTrack].name : null);
-    nowPlay.setAttribute("aria-label", playing() ? "暫停" : "播放");
+    nowPlay.setAttribute("aria-label", playing() ? "暫停（P）" : "播放（P）");
+    updateNowProgress();
     if ("mediaSession" in navigator) {
       navigator.mediaSession.playbackState = playing() ? "playing" : title ? "paused" : "none";
       navigator.mediaSession.metadata = title && window.MediaMetadata ? new MediaMetadata({ title, artist: "大巨蛋場館播放" }) : null;
     }
   };
   nowPlay.addEventListener("click", togglePlay);
+  $("#now-prev").addEventListener("click", () => nextTrack(-1));
+  $("#now-next").addEventListener("click", () => nextTrack(1));
+  $("#now-shuffle").addEventListener("click", () => $("#audio-shuffle").click());
+  $("#now-loop").addEventListener("click", () => $("#audio-loop").click());
+  // Seeking and volume go through the panel's own controls, which already handle synced video and the mixer.
+  $("#now-seek").addEventListener("input", event => {
+    const target = $(showingVideo() ? "#video-seek" : "#audio-seek");
+    target.value = event.target.value;
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const masterVolume = $("#master-volume");
+  const nowVolume = $("#now-volume");
+  nowVolume.value = masterVolume.value;
+  nowVolume.addEventListener("input", () => {
+    masterVolume.value = nowVolume.value;
+    masterVolume.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  masterVolume.addEventListener("input", () => { nowVolume.value = masterVolume.value; paintRange(nowVolume); });
+  $("#light-reactive").addEventListener("change", showNow);
+  for (const element of [audioElement, videoElement]) {
+    for (const type of ["timeupdate", "durationchange"]) element.addEventListener(type, updateNowProgress);
+  }
   $("#screen-now-playing").addEventListener("change", showNow);
 
   // Venue theme (settings tab): the Mayday set by default, a neutral venue look, or the user's own words.
