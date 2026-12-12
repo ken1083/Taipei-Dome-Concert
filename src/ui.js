@@ -217,6 +217,7 @@ export function setupUI(walker, audio) {
 
   // Fullscreen where the browser allows it (Android, iPad, desktop). iPhone Safari has no page fullscreen:
   // the intro suggests "Add to Home Screen", which opens without the address and tab bars.
+  $("#touch-jump").addEventListener("pointerdown", event => { event.preventDefault(); walker.jump(); });
   const fullscreen = $("#fullscreen");
   if (document.fullscreenEnabled) {
     fullscreen.hidden = false;

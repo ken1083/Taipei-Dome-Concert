@@ -8,6 +8,8 @@ const KEY_LOOK = 1.7;        // radians per second for arrow keys
 const PAD_LOOK = 2.4;
 const WALK = 3.2;            // m/s on stage
 const RUN = 6.5;
+const JUMP_SPEED = 4.2;      // m/s up: about a 0.9 m hop
+const GRAVITY = 9.8;
 const STICK_RADIUS = 56;     // px the touch knob can travel
 const PAD = { start: 0, previous: 4, next: 5 };
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight"]);
@@ -31,6 +33,8 @@ export class Viewer {
     this._paused = false;
     this.keys = new Set();
     this.drag = null;
+    this.hop = 0;          // height above the feet while jumping
+    this.hopSpeed = 0;
     this.stick = null;     // { id, x, y, forward, side } while a thumb holds the stage stick
     this.padPrevious = [];
     this.gamepadId = null;
@@ -49,6 +53,9 @@ export class Viewer {
       if (MOVE_KEYS.has(event.code) || LOOK_KEYS.has(event.code)) {
         event.preventDefault();
         this.keys.add(event.code);
+      } else if (event.code === "Space") {
+        event.preventDefault(); // no page scroll, no re-press of a focused button
+        if (!event.repeat) this.jump();
       } else if ((event.code === "KeyQ" || event.code === "KeyE") && !event.repeat) {
         this.onCycle(event.code === "KeyE" ? 1 : -1);
       }
@@ -124,6 +131,7 @@ export class Viewer {
     this.feetY = station.y;
     this.yaw = station.yaw;
     this.pitch = station.pitch;
+    this.hop = this.hopSpeed = 0;
     this.keys.clear();
     this.apply();
     return station.label;
@@ -146,13 +154,19 @@ export class Viewer {
 
   releasePointer() { if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
 
+  // Every station can hop in place, as fans do; only the stage also moves.
+  jump() {
+    if (!this.active || this.inputPaused || this.hop > 0) return;
+    this.hopSpeed = JUMP_SPEED;
+  }
+
   setSettings(changes) { this.settings = { ...this.settings, ...changes }; }
 
   activate() { this.active = true; }
   deactivate() { this.active = false; this.keys.clear(); this.drag = null; this.releasePointer(); }
 
   apply() {
-    this.camera.position.set(this.position.x, this.feetY + EYE, this.position.z);
+    this.camera.position.set(this.position.x, this.feetY + EYE + this.hop, this.position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
   }
 
@@ -163,6 +177,12 @@ export class Viewer {
     const turn = (key("ArrowRight") - key("ArrowLeft")) * KEY_LOOK + (pad ? pad.lookX * PAD_LOOK : 0);
     const tilt = (key("ArrowDown") - key("ArrowUp")) * KEY_LOOK + (pad ? pad.lookY * PAD_LOOK : 0);
     if (turn || tilt) this.look(turn * delta / LOOK, tilt * delta / LOOK);
+    if (this.hopSpeed || this.hop > 0) {
+      this.hopSpeed -= GRAVITY * delta;
+      this.hop = Math.max(0, this.hop + this.hopSpeed * delta);
+      if (this.hop === 0) this.hopSpeed = 0;
+      this.apply();
+    }
     if (this.station.id !== "stage") return;
     const analogForward = (this.stick?.forward || 0) + (pad?.forward || 0);
     const analogSide = (this.stick?.side || 0) + (pad?.side || 0);
@@ -194,8 +214,10 @@ export class Viewer {
     if (!pad) return null;
     const pressed = index => buttonDown(pad, index) && !this.padPrevious[index];
     const axes = pad.axes.slice(0, 4).map(deadZone);
-    if (pressed(PAD.start) && !this.active) this.onGamepadStart();
+    const startPressed = pressed(PAD.start) && !this.active; // A enters from the intro; it should not also jump
+    if (startPressed) this.onGamepadStart();
     if (this.active && !this.inputPaused) {
+      if (pressed(PAD.start) && !startPressed) this.jump();
       if (pressed(PAD.previous)) this.onCycle(-1);
       if (pressed(PAD.next)) this.onCycle(1);
     }
