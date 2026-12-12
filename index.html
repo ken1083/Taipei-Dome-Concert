@@ -102,6 +102,12 @@
                 <label><span>副標題</span><input id="theme-subtitle" type="text" maxlength="40" placeholder="例如：2026 · 台北" autocomplete="off"></label>
                 <label><span>燈光主色</span><input id="theme-color" type="color" value="#dfb766"></label>
               </div>
+              <p class="setting-heading">舞台燈光</p>
+              <div class="lighting-control"><label><input id="light-reactive" type="checkbox" checked><span><strong>讓舞台燈光隨音樂律動</strong><small>可關閉節奏反應，減少動態光效</small></span></label><input id="light-response" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="音樂燈光反應強度"></div>
+              <div class="volume-grid stage-light-grid">
+                <label><span>光束亮度</span><input id="beam-level" type="range" min="0" max="1.5" step="0.05" value="1"><output id="beam-level-value">100%</output></label>
+                <label><span>燈光顏色</span><select id="light-color-mode" class="setting-select"><option value="auto" selected>自動（跟著歌曲）</option><option value="fixed">固定一個顏色</option></select><input id="light-color" type="color" value="#65d9ff" aria-label="固定燈光顏色" hidden></label>
+              </div>
               <label class="binding-row setting-row"><span class="binding-info"><strong>大螢幕顯示正在播放</strong><small>只播音樂時，主螢幕顯示歌名和頻譜</small></span><input id="screen-now-playing" type="checkbox" checked></label>
             </div>
             <p class="guide-tip"><span class="tip-mark"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><span>設定只在這個分頁有效，不會保存；重新整理後恢復預設。</span></p>
@@ -138,11 +144,6 @@
             </div>
             <label class="sync-option level-option"><input id="pure-sound" type="checkbox"><span><strong>原音播放</strong><small>檔案原本的聲音：不經過場館音響、不加混響、不調音量，只受主音量控制</small></span></label>
             <label class="sync-option level-option"><input id="volume-balance" type="checkbox" checked><span><strong>音量平衡</strong><small>自動拉近大聲和小聲的檔案（音樂與影片都適用）</small></span></label>
-            <div class="lighting-control"><label><input id="light-reactive" type="checkbox" checked><span><strong>讓舞台燈光隨音樂律動</strong><small>可關閉節奏反應，減少動態光效</small></span></label><input id="light-response" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="音樂燈光反應強度"></div>
-            <div class="volume-grid stage-light-grid">
-              <label><span>光束亮度</span><input id="beam-level" type="range" min="0" max="1.5" step="0.05" value="1"><output id="beam-level-value">100%</output></label>
-              <label><span>燈光顏色</span><select id="light-color-mode" class="setting-select"><option value="auto" selected>自動（跟著歌曲）</option><option value="fixed">固定一個顏色</option></select><input id="light-color" type="color" value="#65d9ff" aria-label="固定燈光顏色" hidden></label>
-            </div>
           </section>
           <section class="media-content" id="media-video" role="tabpanel" aria-labelledby="media-tab-video" data-media-content="video" hidden>
             <button id="video-choose" class="media-pick" type="button"><span class="pick-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><strong>新增本地影片</strong><small>可一次選擇多部，依序投到舞台 LED 螢幕</small></span></button>
@@ -152,7 +153,7 @@
             <label class="screen-target-label" for="video-target">播放到</label>
             <select id="video-target" class="screen-target"><option value="all">主螢幕和側螢幕</option><option value="main">僅主螢幕</option><option value="side">僅側螢幕</option></select>
             <label class="screen-target-label" for="screen-layout">螢幕配置</label>
-            <select id="screen-layout" class="screen-target"><option value="five">五面（演唱會原樣）</option><option value="big">三面大螢幕</option><option value="giant">單一巨幕（依影片比例）</option></select>
+            <select id="screen-layout" class="screen-target"><option value="five">五面螢幕</option><option value="big">三面大螢幕</option><option value="giant">單一巨幕（依影片比例）</option></select>
             <label class="sync-option"><input id="sync-audio" type="checkbox"><span><strong>同步目前音樂曲目</strong><small>勾選後，音樂與影片會一起播放和跳轉</small></span></label>
             <div class="media-player video-player">
               <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>

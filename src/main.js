@@ -170,8 +170,15 @@ function updatePerf(now) {
 
 let previousTime = performance.now();
 let elapsed = 0;
+// Cap at 60 fps: a 120-165 Hz screen would otherwise draw the scene 2-3x as often for no visible gain, and that GPU
+// load starved Chrome's video pipeline on a 165 Hz laptop (most video frames dropped, decoding down to ~4 fps).
+const FRAME_MS = 1000 / 60;
+let nextFrame = 0;
 function frame() {
+  requestAnimationFrame(frame);
   const now = performance.now();
+  if (now < nextFrame - 2) return; // 2 ms slack so a 60 Hz screen never skips its own vsync
+  nextFrame = Math.max(nextFrame + FRAME_MS, now);
   const delta = Math.min((now - previousTime) / 1000, .05);
   previousTime = now;
   elapsed += delta;
@@ -186,7 +193,6 @@ function frame() {
   composer.render(delta);
   adaptResolution(now);
   if (perf) updatePerf(now);
-  requestAnimationFrame(frame);
 }
 frame();
 

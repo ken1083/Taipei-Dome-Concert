@@ -503,6 +503,17 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     // cost five uploads per video frame (the stutter on long 1080p films). All panels share one aspect.
     const texture = new THREE.VideoTexture(video);
     texture.colorSpace = THREE.SRGBColorSpace;
+    // VideoTexture refreshes on requestVideoFrameCallback, which only fires for frames Chrome presents on the page;
+    // when it drops most of them (seen: 11 of 12 on a 165 Hz laptop) the screens update twice a second. Also upload
+    // whenever a new frame has been decoded (once per video frame, not per render frame).
+    let decoded = -1;
+    texture.update = () => {
+      const count = video.getVideoPlaybackQuality?.().totalVideoFrames ?? Math.floor(video.currentTime * 30);
+      if (count !== decoded && video.readyState >= video.HAVE_CURRENT_DATA) {
+        decoded = count;
+        texture.needsUpdate = true;
+      }
+    };
     const videoAspect = video.videoWidth / video.videoHeight;
     const screenAspect = targets[0].mesh.userData.aspect;
     // Letterbox: show the whole picture, black bars where the aspect ratios differ (no crop, no stretch).

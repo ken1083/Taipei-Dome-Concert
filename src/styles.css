@@ -493,3 +493,4 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .stage-light-grid .setting-select { flex: 1; min-width: 0; }
 .stage-light-grid input[type=color] { width: 40px; height: 32px; padding: 0; border: 0; background: none; }
 body:not(.playing) #hide-ui { display: none; }
+.setting-heading { margin: 14px 0 0; color: var(--ink-3); font: 600 var(--fs-2xs) var(--font-mono); letter-spacing: .14em; }
