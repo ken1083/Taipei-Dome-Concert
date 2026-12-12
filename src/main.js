@@ -124,15 +124,35 @@ const setRatio = value => {
   composer.setPixelRatio(ratio);
   composer.setSize(window.innerWidth, window.innerHeight);
 };
+// Video guard: the video decoder shares the GPU with the scene. When a playing video decodes under 80% of its best
+// rate (a hot laptop mid-film: the screens stutter while the scene looks fine), the scene gives way: fewer frames
+// (60 -> 44 -> 33 -> 30 fps cap, while a video plays), then fewer pixels. The learnt cap stays for this tab.
+const sourceVideo = document.querySelector("#local-video-source");
+let videoFrames = 0, videoPeak = 0, videoFrameMs = 1000 / 60;
+sourceVideo.addEventListener("loadedmetadata", () => { videoPeak = 0; });
+const frameCap = () => (sourceVideo.paused ? 1000 / 60 : videoFrameMs);
+function guardVideo(span) {
+  const decoded = sourceVideo.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+  const rate = (decoded - videoFrames) * 1000 / span;
+  videoFrames = decoded;
+  if (sourceVideo.paused || sourceVideo.seeking || sourceVideo.readyState < 3) return;
+  videoPeak = Math.max(videoPeak, rate);
+  if (videoPeak < 10 || rate >= videoPeak * .8) return;
+  if (videoFrameMs < 1000 / 30 - .5) videoFrameMs = Math.min(1000 / 30, videoFrameMs * 1.35);
+  else if (ratio > .6) { ceiling = Math.max(.6, ratio - .15); setRatio(Math.max(.6, ratio - .25)); }
+}
 function adaptResolution(now) {
   frames += 1;
   if (now - windowStart < 1500) return;
   const fps = frames * 1000 / (now - windowStart);
+  const span = now - windowStart;
   frames = 0;
   windowStart = now;
   if (document.hidden) return;
-  slow = fps < 50 ? slow + 1 : 0;
-  fast = fps > 58 ? fast + 1 : 0;
+  guardVideo(span);
+  const target = 1000 / frameCap();
+  slow = fps < target * .83 ? slow + 1 : 0;
+  fast = fps > target * .97 ? fast + 1 : 0;
   if (slow >= 2 && ratio > .6) {
     ceiling = Math.max(.6, ratio - .15);
     setRatio(Math.max(.6, ratio - .25));
@@ -162,7 +182,7 @@ function updatePerf(now) {
   if (quality) videoSeen = { dropped: quality.droppedVideoFrames, total: quality.totalVideoFrames };
   const canvas = renderer.domElement;
   perf.textContent = `${(perfFrames * 1000 / (now - perfStart)).toFixed(0)} fps · 最慢 ${perfWorst.toFixed(0)} ms · ` +
-    `解析度 ${canvas.width}×${canvas.height} (×${ratio.toFixed(2)})` + (total ? ` · 影片掉格 ${dropped}/${total}` : "") + `\n${gpuName}`;
+    `上限 ${Math.round(1000 / frameCap())} · 解析度 ${canvas.width}×${canvas.height} (×${ratio.toFixed(2)})` + (total ? ` · 影片掉格 ${dropped}/${total}` : "") + `\n${gpuName}`;
   perfFrames = 0;
   perfWorst = 0;
   perfStart = now;
@@ -172,13 +192,12 @@ let previousTime = performance.now();
 let elapsed = 0;
 // Cap at 60 fps: a 120-165 Hz screen would otherwise draw the scene 2-3x as often for no visible gain, and that GPU
 // load starved Chrome's video pipeline on a 165 Hz laptop (most video frames dropped, decoding down to ~4 fps).
-const FRAME_MS = 1000 / 60;
 let nextFrame = 0;
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
   if (now < nextFrame - 2) return; // 2 ms slack so a 60 Hz screen never skips its own vsync
-  nextFrame = Math.max(nextFrame + FRAME_MS, now);
+  nextFrame = Math.max(nextFrame + frameCap(), now);
   const delta = Math.min((now - previousTime) / 1000, .05);
   previousTime = now;
   elapsed += delta;
