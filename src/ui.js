@@ -134,15 +134,29 @@ export function setupUI(walker, audio) {
   });
 
   // Hide every overlay and keep only the scene; U, the drawer button or the top-right corner button brings it back.
-  const setUiHidden = hidden => {
-    document.body.classList.toggle("ui-hidden", hidden);
-    if (hidden) {
-      setHudOpen(false);
-      showNotice(document.body.dataset.input === "kbm" ? "已隱藏介面，按 U 或移到右上角顯示" : "已隱藏介面，點右上角顯示");
-    }
+  // Modes (設定 → 介面顯示): show, hide, or auto = hidden until the cursor moves, hidden again after 2.5 s still.
+  const uiMode = $("#ui-mode");
+  let idleTimer = 0;
+  const setUiHidden = hidden => document.body.classList.toggle("ui-hidden", hidden);
+  const setUiMode = mode => {
+    uiMode.value = mode;
+    document.body.classList.toggle("ui-auto", mode === "auto");
+    setUiHidden(mode !== "show");
+    if (mode === "show") return;
+    setHudOpen(false);
+    if (mode === "hide") showNotice(document.body.dataset.input === "kbm" ? "已隱藏介面，按 U 或移到右上角顯示" : "已隱藏介面，點右上角顯示");
   };
-  $("#hide-ui").addEventListener("click", () => setUiHidden(true));
-  $("#ui-reveal").addEventListener("click", () => setUiHidden(false));
+  uiMode.addEventListener("change", () => setUiMode(uiMode.value));
+  $("#hide-ui").addEventListener("click", () => setUiMode("hide"));
+  $("#ui-reveal").addEventListener("click", () => setUiMode("show"));
+  window.addEventListener("pointermove", event => {
+    // Mouse-look (pointer locked) moves the view, not the cursor: it does not wake the UI.
+    if (uiMode.value !== "auto" || document.pointerLockElement) return;
+    setUiHidden(false);
+    window.clearTimeout(idleTimer);
+    // Stays up while the cursor rests on the UI or the picker is open; hides once it is back on the scene and still.
+    if (event.target === canvas) idleTimer = window.setTimeout(() => { if (uiMode.value === "auto" && !hud.classList.contains("open")) setUiHidden(true); }, 2500);
+  });
 
   walker.onCycle = direction => {
     const ids = walker.stations.map(station => station.id);
@@ -255,7 +269,7 @@ export function setupUI(walker, audio) {
     if (event.code === "KeyF" && !fullscreen.hidden) { fullscreen.click(); return; }
     if (event.code === "KeyN") { soundButton.click(); return; }
     if (event.code === "KeyL" && walker.active && !document.body.classList.contains("cinema")) { setHudOpen(!hud.classList.contains("open")); return; }
-    if (event.code === "KeyU" && walker.active) { setUiHidden(!document.body.classList.contains("ui-hidden")); return; }
+    if (event.code === "KeyU" && walker.active) { setUiMode(document.body.classList.contains("ui-hidden") ? "show" : "hide"); return; }
     const hotkey = /^Digit([1-5])$/.exec(event.code);
     if (hotkey && walker.active) {
       goTo(stationHotkeys[hotkey[1] - 1]);
