@@ -812,6 +812,19 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   };
   lightReactive.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   lightReactive.addEventListener("change", applyLightResponse);
+  const beamLevel = $("#beam-level");
+  beamLevel.addEventListener("input", () => {
+    stage.setBeamLevel(Number(beamLevel.value));
+    $("#beam-level-value").textContent = Number(beamLevel.value) ? `${Math.round(beamLevel.value * 100)}%` : "關閉";
+  });
+  const lightMode = $("#light-color-mode");
+  const lightColor = $("#light-color");
+  const applyLightColor = () => {
+    lightColor.hidden = lightMode.value !== "fixed";
+    stage.setLightColor(lightMode.value === "fixed" ? lightColor.value : null);
+  };
+  lightMode.addEventListener("change", applyLightColor);
+  lightColor.addEventListener("input", applyLightColor);
   lightResponse.addEventListener("input", applyLightResponse);
   applyLightResponse();
 

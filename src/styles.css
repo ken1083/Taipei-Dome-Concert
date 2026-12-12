@@ -395,7 +395,9 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .media-clear { flex: 0 0 auto; min-height: 38px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: transparent; color: var(--ink-2); font-size: var(--fs-xs); transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast); }
 .media-clear:hover:not(:disabled) { border-color: var(--danger-line); background: rgba(232,118,106,.08); color: var(--danger); }
 .media-clear:disabled { opacity: .4; }
-.media-source { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+/* Kept painted (2 px at 1% opacity, invisible) rather than opacity 0: Chrome can treat an unpainted video as hidden
+   and slow its frame updates. A guard for a stall seen on one machine (about 2 decoded frames a second), not reproduced. */
+.media-source { position: fixed; left: 0; bottom: 0; z-index: 9; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 .media-open .touch-ui { opacity: 0 !important; }
 .media-open .touch-ui * { pointer-events: none !important; }
 
@@ -487,3 +489,7 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 
 /* ?fps performance readout */
 .perf-readout { position: fixed; left: 50%; top: calc(var(--safe-t) + 74px); transform: translateX(-50%); z-index: 50; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.72); color: #9fffb0; font: 11px/1.4 var(--font-mono); white-space: pre; pointer-events: none; }
+.stage-light-grid { margin-top: 8px; }
+.stage-light-grid .setting-select { flex: 1; min-width: 0; }
+.stage-light-grid input[type=color] { width: 40px; height: 32px; padding: 0; border: 0; background: none; }
+body:not(.playing) #hide-ui { display: none; }

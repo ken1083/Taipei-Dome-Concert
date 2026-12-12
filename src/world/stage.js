@@ -528,6 +528,8 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const CALM = [["#ffb347", "#ff8a5c", "#ffd98a"], ["#f4ca7b", "#ff9e7a", "#ffe6b0"], ["#ffffff", "#f4ca7b", "#9fd8ff"]];
   const BRIGHT = [["#65d9ff", "#4f7dff", "#b06bff"], ["#ff4fa3", "#9b5cff", "#56e0ff"], ["#5dffb4", "#3ac8ff", "#f4ff7a"], ["#ff3d5a", "#ffb347", "#ffffff"]];
   let themePalette = null;
+  let fixedColor = null; // 燈光顏色 set to one colour: every light holds it, playing or not
+  let beamLevel = 1;     // 光束亮度: 0 hides the haze beams and lasers
   onThemeChange(theme => {
     if (!theme.color) { themePalette = null; return; }
     const base = new THREE.Color(theme.color);
@@ -545,6 +547,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   let show = 0;     // 0 idle (house look) .. 1 a song is playing; fades in over ~1.5 s, out over ~3 s
   let strobe = 0;
   const pickPalette = mood => {
+    if (fixedColor) { palette = [fixedColor]; return; }
     const pool = themePalette || (mood < .35 ? CALM : mood > .65 ? BRIGHT : [...CALM, ...BRIGHT]);
     palette = pool[Math.floor(Math.random() * pool.length)];
   };
@@ -555,6 +558,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     show += ((playing && r > 0 ? 1 : 0) - show) * Math.min(1, delta * (playing ? 1.4 : .7));
     const level = THREE.MathUtils.clamp(energy * r, 0, 1) * show;
     const live = show > .05;
+    const colored = live || fixedColor;
     if (beat && r > 0) {
       pulse = 1;
       swing += .4 + low * (.5 + mood);
@@ -574,35 +578,36 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       const sway = .08 + level * .3;
       beam.rotation.z = beam.userData.baseZ + side * sway * Math.sin(phase + index * .7 + swing);
       beam.rotation.x = beam.userData.baseX + .15 * Math.sin(phase * .7 + index * .4 + swing * .5) * (.3 + level);
-      if (live) beam.material.color.lerp(showColor.set(palette[index % palette.length]), .08);
-      beam.material.opacity = .045 + .02 * Math.sin(time * 1.25 + index * .9) + level * .1 + kick * .08;
+      if (colored) beam.material.color.lerp(showColor.set(palette[index % palette.length]), .08);
+      beam.material.opacity = (.045 + .02 * Math.sin(time * 1.25 + index * .9) + level * .1 + kick * .08) * beamLevel;
+      beam.visible = beamLevel > 0;
     });
     // Lasers only for livelier songs.
     const laserGate = THREE.MathUtils.clamp((mood - .45) * 4, 0, 1) * show;
     lasers.children.forEach((laser, index) => {
       laser.rotation.z = laser.userData.spread + Math.sin(phase * 1.6 + index * .5 + swing) * .25 * level;
       laser.rotation.x = 1.15 + Math.sin(time * .9 + index * .3) * .12;
-      laser.material.opacity = laserGate * (high * r > .2 ? Math.min(.85, (high * r - .2) * 2.4 + kick * .4) : 0);
+      laser.material.opacity = beamLevel * laserGate * (high * r > .2 ? Math.min(.85, (high * r - .2) * 2.4 + kick * .4) : 0);
     });
     fixtures.forEach(({ light, baseIntensity }, index) => {
       light.intensity = baseIntensity * (1 + level * .8 + kick * 1.1 + flashWhite * 2);
       if (index < 4) {
-        light.color.lerp(showColor.set(live ? palette[index % palette.length] : "#f5dbab"), .05);
+        light.color.lerp(showColor.set(colored ? palette[index % palette.length] : "#f5dbab"), .05);
         if (flashWhite > .5) light.color.set("#ffffff");
       }
     });
     // The five stage balls keep their own colours and pulse; the floating balls follow the show palette.
     for (const { ball, phase: ballPhase, home, fixed } of balls) {
       if (fixed) ball.material.color.copy(home).multiplyScalar(1 + kick * .8);
-      else ball.material.color.lerp(live ? showColor.set(palette[Math.floor(ballPhase) % palette.length]) : home, .06);
+      else ball.material.color.lerp(colored ? showColor.set(palette[Math.floor(ballPhase) % palette.length]) : home, .06);
       ball.rotation.y = time * .12 + ballPhase;
     }
     for (const wash of washes) {
       wash.intensity = 2600 * (1 + level * .6 + kick * .5);
-      wash.color.lerp(live ? showColor.set(palette[0]) : showColor.set("#5a4dff"), .03);
+      wash.color.lerp(colored ? showColor.set(palette[0]) : showColor.set("#5a4dff"), .03);
     }
     if (roofLattice) {
-      roofLattice.emissive.lerp(live ? showColor.set(palette[0]) : showColor.set("#4a3dff"), .03);
+      roofLattice.emissive.lerp(colored ? showColor.set(palette[0]) : showColor.set("#4a3dff"), .03);
       roofLattice.emissiveIntensity = .32 + level * .2 + kick * .15;
     }
     // Lamp row flashes on the beat and shimmers with the highs.
@@ -610,6 +615,8 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
+  const setBeamLevel = value => { beamLevel = THREE.MathUtils.clamp(value, 0, 1.5); };
+  const setLightColor = color => { fixedColor = color; if (color) palette = [color]; else pickPalette(0); };
   // "five": the 5525 concert layout. "big": three panels 1.75x larger across the same arc (bulbs and balls above
   // are hidden to make room). Returns the main panel's centre height and scale for the cinema framing.
   const BIG = 1.75;
@@ -645,5 +652,5 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     ? { y: giant.mesh.position.y, scale: giant.mesh.scale.y / LED.panelHeight }
     : { y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale };
 
-  return { stage, beams, colliders, setVideo, clearVideo, setScreenLayout, mainScreen, setEnergy, setReactiveScale, showNowPlaying, drawNowPlaying, showLevel: () => show };
+  return { stage, beams, colliders, setVideo, clearVideo, setScreenLayout, mainScreen, setEnergy, setReactiveScale, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }

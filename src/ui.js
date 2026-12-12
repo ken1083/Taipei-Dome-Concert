@@ -25,8 +25,22 @@ export function setupUI(walker, audio) {
   const setHudOpen = open => {
     hud.classList.toggle("open", open);
     hudToggle.setAttribute("aria-expanded", String(open));
-    if (open) walker.releasePointer();
+    if (open) {
+      walker.releasePointer();
+      // Keyboard picking: focus the current station; arrows move, Enter picks (see the drawer keydown below).
+      requestAnimationFrame(() => document.querySelector("[data-station].active")?.focus());
+    } else if (hud.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
   };
+  hud.addEventListener("keydown", event => {
+    const index = stationButtons.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (index < 0 || !step) return;
+    event.preventDefault();
+    event.stopPropagation(); // the arrows would also turn the view
+    stationButtons[(index + step + stationButtons.length) % stationButtons.length].focus();
+  });
   hudToggle.addEventListener("click", () => setHudOpen(!hud.classList.contains("open")));
   canvas.addEventListener("pointerdown", () => { if (hud.classList.contains("open")) setHudOpen(false); });
 
@@ -190,6 +204,7 @@ export function setupUI(walker, audio) {
     }
     if (event.code === "KeyF" && !fullscreen.hidden) { fullscreen.click(); return; }
     if (event.code === "KeyN") { soundButton.click(); return; }
+    if (event.code === "KeyL" && walker.active && !document.body.classList.contains("cinema")) { setHudOpen(!hud.classList.contains("open")); return; }
     if (event.code === "KeyU" && walker.active) { setUiHidden(!document.body.classList.contains("ui-hidden")); return; }
     const hotkey = /^Digit([1-5])$/.exec(event.code);
     if (hotkey && walker.active) {
