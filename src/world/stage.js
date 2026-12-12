@@ -384,9 +384,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const foh = makeBox(stage, [12, 1, 8], [0, .5, 30], deckMat);
   foh.userData.walkable = true;
   walkables.push(foh);
-  solid(makeBox(stage, [10, .9, 1.2], [0, 1.45, 28.5], materials.black));
-  for (const [x, z] of [[-5.6, 26.4], [5.6, 26.4], [-5.6, 33.6], [5.6, 33.6]]) solid(makeBox(stage, [.3, 6, .3], [x, 3, z], trussMat));
-  makeBox(stage, [12, .4, 8], [0, 6, 30], trussMat);
+  solid(makeBox(stage, [10, .9, 1.2], [0, 1.45, 28.5], materials.black)); // no posts or roof: they framed the stage view
   // Stops short of the top like the decks, so a jump (about 1.1 m) lands on it.
   colliders.push(boxCollider(0, .3, 30, 12, .6, 8));
 

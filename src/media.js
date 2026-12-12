@@ -101,9 +101,9 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const enterCinema = () => {
     if (!$("#intro").classList.contains("hidden")) $("#enter").click();
     if (layer.classList.contains("open")) setPanelOpen(false);
-    walker.goTo("best");
-    $("#location").textContent = "最佳觀影位";
-    for (const item of document.querySelectorAll("[data-station]")) item.classList.toggle("active", item.dataset.station === "best");
+    walker.goTo("rock-c");
+    $("#location").textContent = walker.station.label;
+    for (const item of document.querySelectorAll("[data-station]")) item.classList.toggle("active", item.dataset.station === "rock-c");
     walker.inputPaused = true;
     cinema = true;
     document.body.classList.add("cinema");

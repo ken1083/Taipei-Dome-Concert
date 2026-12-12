@@ -31,18 +31,16 @@ const seat = (tier, group, name) => ZONES.map(([key, zone, offset]) => {
 export const STATIONS = [
   // Front edge of the main stage, centre, facing the LED screens (centre 9.975 m up, at z -58 + S).
   { id: "stage", group: "stage", label: "舞台上", x: 0, y: 2.2, z: -39.4 + S, yaw: 0, pitch: Math.atan2(9.975 - (2.2 + EYE), -39.4 - -58) },
-  // Rock zone: seven metres from the stage lip; the centre spot stands just beside the runway.
+  // Rock zone: seven metres from the stage lip; the centre-left / centre-right spots stand either side of the runway.
   at("rock-l", "rock", "搖滾區 · 左", -22, 0, -31 + S),
-  at("rock-c", "rock", "搖滾區 · 中", 6.2, 0, -31 + S),
+  at("rock-cl", "rock", "搖滾區 · 中左", -6.2, 0, -31 + S),
+  // Centre: back of the front-of-house platform (deck top 1 m), centred on the main LED panel, where the mix is set
+  // and the whole stage fits the view (the old 最佳觀影位).
+  { id: "rock-c", group: "rock", label: "搖滾區 · 中", x: 0, y: 1, z: 31 + S, yaw: 0, pitch: Math.atan2(9.975 - (1 + EYE), 31 + S - (-58 + S)) },
+  at("rock-cr", "rock", "搖滾區 · 中右", 6.2, 0, -31 + S),
   at("rock-r", "rock", "搖滾區 · 右", 22, 0, -31 + S),
   ...seat(LOWER, "lower", "下層"),
   ...seat(MIDDLE, "middle", "中層"),
-  ...seat(UPPER, "upper", "上層"),
-  // Best view: back of the front-of-house platform (deck top 1 m), centred on the main LED panel, where the mix
-  // is set and the whole stage fits the view.
-  (() => {
-    const x = 0, y = 1, z = 31 + S;
-    return { id: "best", group: "best", label: "最佳觀影位", x, y, z, yaw: 0, pitch: Math.atan2(9.975 - (y + EYE), z - (-58 + S)) };
-  })()
+  ...seat(UPPER, "upper", "上層")
 ];
 export const stationById = id => STATIONS.find(station => station.id === id);

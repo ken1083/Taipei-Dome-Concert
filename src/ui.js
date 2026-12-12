@@ -23,7 +23,7 @@ export function setupUI(walker, audio) {
 
   // Seat map: stage at the top, the rock zone and three tiers fanning out below, one focusable segment per station.
   const ZONE_KEYS = ["l", "cl", "c", "cr", "r"];
-  const RINGS = [["rock", 62, 132, ["l", "c", "r"]], ["lower", 144, 196, ZONE_KEYS], ["middle", 206, 256, ZONE_KEYS], ["upper", 266, 318, ZONE_KEYS]];
+  const RINGS = [["rock", 62, 132, ZONE_KEYS], ["lower", 144, 196, ZONE_KEYS], ["middle", 206, 256, ZONE_KEYS], ["upper", 266, 318, ZONE_KEYS]];
   const point = (r, degrees) => {
     const a = degrees * Math.PI / 180;
     return `${(280 + r * Math.cos(a)).toFixed(1)} ${(30 + r * Math.sin(a)).toFixed(1)}`;
@@ -41,11 +41,11 @@ export function setupUI(walker, audio) {
     });
   }
   $("#seat-map").innerHTML = seats;
-  const SEAT_NOTES = { stage: "可在舞台、延伸台和 B 舞台走動", best: "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
+  const SEAT_NOTES = { stage: "可在舞台、延伸台和 B 舞台走動", 'rock-c': "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
   const showSeatCard = (station, preview) => {
     $("#seat-card-label").textContent = preview ? "點一下前往" : "你現在的位置";
     $("#seat-name").textContent = station.label;
-    $("#seat-desc").textContent = SEAT_NOTES[station.group] + (/-[lr]$/.test(station.id) ? "，斜看舞台" : "");
+    $("#seat-desc").textContent = (SEAT_NOTES[station.id] ?? SEAT_NOTES[station.group]) + (/-[lr]$/.test(station.id) ? "，斜看舞台" : "");
     $(".seat-card").classList.toggle("preview", preview);
   };
 
@@ -121,7 +121,7 @@ export function setupUI(walker, audio) {
     });
   }
   // Number keys 1-5 jump to five chosen stations; the picks live in 設定 (this tab only).
-  const stationHotkeys = ["stage", "best", "rock-c", "lower-c", "upper-c"];
+  const stationHotkeys = ["stage", "rock-c", "lower-c", "middle-c", "upper-c"];
   stationHotkeys.forEach((id, index) => {
     const select = document.createElement("select");
     select.className = "setting-select";
