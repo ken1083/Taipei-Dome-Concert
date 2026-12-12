@@ -471,3 +471,6 @@ body[data-input="touch"] .controls-hint { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ?fps performance readout */
+.perf-readout { position: fixed; left: 50%; top: calc(var(--safe-t) + 74px); transform: translateX(-50%); z-index: 50; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.72); color: #9fffb0; font: 11px/1.4 var(--font-mono); white-space: pre; pointer-events: none; }

@@ -114,8 +114,16 @@ const loading = document.querySelector("#loading");
 window.setTimeout(() => loading.classList.add("done"), 650);
 
 // Dynamic resolution: when frames run slow (a weaker GPU, a big fullscreen window), render fewer pixels so
-// the scene and the video on its screens stay smooth; climb back when there is headroom.
-let frames = 0, windowStart = performance.now(), ratio = PIXEL_RATIO;
+// the scene and the video on its screens stay smooth. Each change reallocates the bloom targets (a visible hitch),
+// so it must settle: drop after two slow windows, and a ratio that proved too slow becomes the new ceiling, so it
+// never climbs back into it and flip-flops.
+let frames = 0, windowStart = performance.now(), ratio = PIXEL_RATIO, ceiling = PIXEL_RATIO, slow = 0, fast = 0;
+const setRatio = value => {
+  ratio = value;
+  renderer.setPixelRatio(ratio);
+  composer.setPixelRatio(ratio);
+  composer.setSize(window.innerWidth, window.innerHeight);
+};
 function adaptResolution(now) {
   frames += 1;
   if (now - windowStart < 1500) return;
@@ -123,12 +131,41 @@ function adaptResolution(now) {
   frames = 0;
   windowStart = now;
   if (document.hidden) return;
-  const next = fps < 45 ? Math.max(.6, ratio - .2) : fps > 57 ? Math.min(PIXEL_RATIO, ratio + .1) : ratio;
-  if (Math.abs(next - ratio) < .01) return;
-  ratio = next;
-  renderer.setPixelRatio(ratio);
-  composer.setPixelRatio(ratio);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  slow = fps < 50 ? slow + 1 : 0;
+  fast = fps > 58 ? fast + 1 : 0;
+  if (slow >= 2 && ratio > .6) {
+    ceiling = Math.max(.6, ratio - .15);
+    setRatio(Math.max(.6, ratio - .25));
+    slow = 0;
+  } else if (fast >= 6 && ratio < ceiling) {
+    setRatio(Math.min(ceiling, ratio + .1));
+    fast = 0;
+  }
+}
+
+// Performance readout for real-device reports: open the page with ?fps.
+const perf = new URLSearchParams(location.search).has("fps") && document.body.appendChild(Object.assign(document.createElement("div"), { className: "perf-readout" }));
+let perfFrames = 0, perfStart = performance.now(), perfWorst = 0, perfLast = performance.now(), videoSeen = { dropped: 0, total: 0 };
+const gpuName = (() => {
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \(|\)$/g, "") : "";
+})();
+function updatePerf(now) {
+  perfFrames += 1;
+  perfWorst = Math.max(perfWorst, now - perfLast);
+  perfLast = now;
+  if (now - perfStart < 500) return;
+  const quality = document.querySelector("#local-video-source").getVideoPlaybackQuality?.();
+  const dropped = quality ? quality.droppedVideoFrames - videoSeen.dropped : 0;
+  const total = quality ? quality.totalVideoFrames - videoSeen.total : 0;
+  if (quality) videoSeen = { dropped: quality.droppedVideoFrames, total: quality.totalVideoFrames };
+  const canvas = renderer.domElement;
+  perf.textContent = `${(perfFrames * 1000 / (now - perfStart)).toFixed(0)} fps · 最慢 ${perfWorst.toFixed(0)} ms · ` +
+    `解析度 ${canvas.width}×${canvas.height} (×${ratio.toFixed(2)})` + (total ? ` · 影片掉格 ${dropped}/${total}` : "") + `\n${gpuName}`;
+  perfFrames = 0;
+  perfWorst = 0;
+  perfStart = now;
 }
 
 let previousTime = performance.now();
@@ -148,6 +185,7 @@ function frame() {
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
   composer.render(delta);
   adaptResolution(now);
+  if (perf) updatePerf(now);
   requestAnimationFrame(frame);
 }
 frame();
