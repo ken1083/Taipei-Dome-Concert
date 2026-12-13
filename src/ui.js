@@ -48,7 +48,7 @@ export function setupUI(walker, audio) {
   $("#seat-map").innerHTML = seats;
   // Phones (portrait): the map is too small to tap, so it only shows where you are; these rows do the picking.
   const ROW_NOTES = { rock: "站在人群裡，離舞台最近", lower: "正對舞台，視野完整", middle: "整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
-  $(".seat-map-card").insertAdjacentHTML("beforeend", '<div class="seat-list">' +
+  $(".seat-side").insertAdjacentHTML("beforeend", '<div class="seat-list">' +
     '<div class="seat-list-top"><button type="button" class="seat-pick" data-station="stage">主舞台</button><button type="button" class="seat-pick seat-pick-cinema js-cinema">觀影模式</button></div>' +
     '<p class="seat-list-note">觀影模式：坐到搖滾區 · 中，主螢幕佔滿畫面；左、右是斜看舞台</p>' +
     RINGS.map(([group]) => {

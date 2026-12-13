@@ -632,7 +632,11 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .seat-head p, .seat-legend { display: none; }
   .seat-body { flex-wrap: nowrap; gap: 14px; }
   .seat-map-card { flex: 0 0 auto; padding: 8px; }
-  .seat-map { width: auto; height: calc(100dvh - 150px); }
+  .seat-head h2 { font-size: var(--fs-xl); }
+  .seat-map { width: auto; height: calc(100dvh - 180px); }
+  /* The stage and cinema shapes are ~20 px tall here: give them full-size buttons beside the card. */
+  .seat-list { display: grid; }
+  .seat-row, .seat-list-note { display: none; }
   .hud-drawer-foot { padding-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
