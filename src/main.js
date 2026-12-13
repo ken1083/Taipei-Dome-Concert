@@ -124,35 +124,17 @@ const setRatio = value => {
   composer.setPixelRatio(ratio);
   composer.setSize(window.innerWidth, window.innerHeight);
 };
-// Video guard: the video decoder shares the GPU with the scene. When a playing video decodes under 80% of its best
-// rate (a hot laptop mid-film: the screens stutter while the scene looks fine), the scene gives way: fewer frames
-// (60 -> 44 -> 33 -> 30 fps cap, while a video plays), then fewer pixels. The learnt cap stays for this tab.
-const sourceVideo = document.querySelector("#local-video-source");
-let videoFrames = 0, videoPeak = 0, videoFrameMs = 1000 / 60;
-sourceVideo.addEventListener("loadedmetadata", () => { videoPeak = 0; });
 let forcedFrameMs = 0; // ?fps only: window.domeDebug.cap(fps) pins the cap for A/B tests on real machines
-const frameCap = () => forcedFrameMs || (sourceVideo.paused ? 1000 / 60 : videoFrameMs);
-function guardVideo(span) {
-  const decoded = sourceVideo.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
-  const rate = (decoded - videoFrames) * 1000 / span;
-  videoFrames = decoded;
-  if (sourceVideo.paused || sourceVideo.seeking || sourceVideo.readyState < 3) return;
-  videoPeak = Math.max(videoPeak, rate);
-  if (videoPeak < 10 || rate >= videoPeak * .8) return;
-  if (videoFrameMs < 1000 / 30 - .5) videoFrameMs = Math.min(1000 / 30, videoFrameMs * 1.35);
-  else if (ratio > .6) { ceiling = Math.max(.6, ratio - .15); setRatio(Math.max(.6, ratio - .25)); }
-}
+const frameCap = () => forcedFrameMs || 1000 / 60;
 function adaptResolution(now) {
   // Only judge frames inside the venue: loading and the intro hitch would otherwise pin a fast GPU at the minimum.
   if (!walker.active) { frames = 0; windowStart = now; return; }
   frames += 1;
   if (now - windowStart < 1500) return;
   const fps = frames * 1000 / (now - windowStart);
-  const span = now - windowStart;
   frames = 0;
   windowStart = now;
   if (document.hidden) return;
-  guardVideo(span);
   const target = 1000 / frameCap();
   slow = fps < target * .83 ? slow + 1 : 0;
   fast = fps > target * .97 ? fast + 1 : 0;
@@ -194,8 +176,7 @@ function updatePerf(now) {
 
 let previousTime = performance.now();
 let elapsed = 0;
-// Cap at 60 fps: a 120-165 Hz screen would otherwise draw the scene 2-3x as often for no visible gain, and that GPU
-// load starved Chrome's video pipeline on a 165 Hz laptop (most video frames dropped, decoding down to ~4 fps).
+// Cap at 60 fps: a 120-165 Hz screen would otherwise draw the scene 2-3x as often for no visible gain.
 let nextFrame = 0;
 function frame() {
   requestAnimationFrame(frame);
