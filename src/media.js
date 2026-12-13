@@ -666,6 +666,8 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     $("#video-state").textContent = `${videoElement.videoWidth} × ${videoElement.videoHeight} · 已就緒`;
   });
   videoElement.addEventListener("loadeddata", setVideoTarget);
+  // iPhone Safari loads nothing until play and can report 0 x 0 above; put the video up once it has a size or plays.
+  for (const type of ["resize", "playing"]) videoElement.addEventListener(type, () => { if (!stage.hasVideo()) setVideoTarget(); });
   videoElement.addEventListener("canplay", () => {
     $("#video-play").disabled = false;
     setStatus("舞台影片已就緒，可以播放。", "ready");

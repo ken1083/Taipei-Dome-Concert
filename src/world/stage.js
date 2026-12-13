@@ -661,5 +661,5 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     ? { y: giant.mesh.position.y, scale: giant.mesh.scale.y / LED.panelHeight }
     : { y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale };
 
-  return { stage, beams, colliders, setVideo, clearVideo, setScreenLayout, mainScreen, setEnergy, setReactiveScale, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
+  return { stage, beams, colliders, setVideo, clearVideo, hasVideo: () => activeVideoMaterials.length > 0, setScreenLayout, mainScreen, setEnergy, setReactiveScale, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }
