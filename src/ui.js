@@ -28,6 +28,7 @@ export function setupUI(walker, audio) {
     const a = degrees * Math.PI / 180;
     return `${(280 + r * Math.cos(a)).toFixed(1)} ${(30 + r * Math.sin(a)).toFixed(1)}`;
   };
+  const badgeAt = { stage: ["338", "8"] }; // where each station's 1-5 hotkey badge sits on the map
   let seats = '<g class="seat seat-stage" role="button" tabindex="0" data-station="stage" aria-label="舞台上"><rect x="220" y="6" width="120" height="30" rx="6"></rect><text class="seat-stage-label" x="280" y="21">主舞台</text></g>';
   for (const [group, r0, r1, keys] of RINGS) {
     const step = 116 / keys.length;
@@ -37,12 +38,26 @@ export function setupUI(walker, audio) {
       const station = walker.stations.find(item => item.id === `${group}-${key}`);
       const [tier, zone] = station.label.split(" · ");
       const [x, y] = point((r0 + r1) / 2, (start + end) / 2).split(" ");
+      badgeAt[station.id] = point(r1 - 10, end - 3).split(" ");
       seats += `<g class="seat" role="button" tabindex="0" data-station="${station.id}" aria-label="${station.label}"><path d="M${point(r1, start)} A${r1} ${r1} 0 0 1 ${point(r1, end)} L${point(r0, end)} A${r0} ${r0} 0 0 0 ${point(r0, start)}Z"></path><text x="${x}" y="${y}">${i === keys.length >> 1 ? `${tier} ${zone}` : zone}</text></g>`;
     });
   }
-  // Cinema is a destination like the others (it sits you at 搖滾區 · 中), so it lives in the map, not beside it.
-  seats += '<g class="seat seat-cinema" role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="12" y="312" width="128" height="38" rx="6"></rect><text x="76" y="331">觀影模式</text></g>';
+  // Cinema is a destination like the others: it seats you at 搖滾區 · 中, so it sits just in front of that block.
+  seats += '<line class="seat-cinema-link" x1="280" y1="62" x2="280" y2="92"></line><g class="seat seat-cinema js-cinema" role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="238" y="40" width="84" height="22" rx="11"></rect><text x="280" y="51.5">觀影模式</text></g>';
+  seats += '<g class="seat-badges kbm-only" id="seat-badges" aria-hidden="true"></g>';
   $("#seat-map").innerHTML = seats;
+  // Phones (portrait): the map is too small to tap, so it only shows where you are; these rows do the picking.
+  const ROW_NOTES = { rock: "站在人群裡，離舞台最近", lower: "正對舞台，視野完整", middle: "整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
+  $(".seat-map-card").insertAdjacentHTML("beforeend", '<div class="seat-list">' +
+    '<div class="seat-list-top"><button type="button" class="seat-pick" data-station="stage">主舞台</button><button type="button" class="seat-pick seat-pick-cinema js-cinema">觀影模式</button></div>' +
+    '<p class="seat-list-note">觀影模式：坐到搖滾區 · 中，主螢幕佔滿畫面；左、右是斜看舞台</p>' +
+    RINGS.map(([group]) => {
+      const tier = walker.stations.find(item => item.id === `${group}-c`).label.split(" · ")[0];
+      return `<div class="seat-row"><span><strong>${tier}</strong> · ${ROW_NOTES[group]}</span><div>${ZONE_KEYS.map(key => {
+        const station = walker.stations.find(item => item.id === `${group}-${key}`);
+        return `<button type="button" class="seat-pick" data-station="${station.id}" aria-label="${station.label}">${station.label.split(" · ")[1]}</button>`;
+      }).join("")}</div></div>`;
+    }).join("") + '</div>');
   const SEAT_NOTES = { cinema: "坐到搖滾區 · 中，主螢幕佔滿畫面，介面全部隱藏", stage: "可在舞台、延伸台和 B 舞台走動", 'rock-c': "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
   const showSeatCard = (station, preview) => {
     $("#seat-card-label").textContent = preview ? "點一下前往" : "你現在的位置";
@@ -123,24 +138,32 @@ export function setupUI(walker, audio) {
       if (button.dataset.station === "stage" && document.body.dataset.input === "touch") showNotice("左側按住拖動可在舞台上走動");
     });
   }
-  const cinemaSeat = $("#seat-cinema");
   const previewCinema = () => showSeatCard({ id: "cinema", label: "觀影模式" }, true);
-  cinemaSeat.addEventListener("pointerenter", previewCinema);
-  cinemaSeat.addEventListener("focus", previewCinema);
-  for (const type of ["pointerleave", "blur"]) cinemaSeat.addEventListener(type, () => showSeatCard(walker.station, false));
-  cinemaSeat.addEventListener("click", () => { setHudOpen(false); document.querySelector("[data-cinema]").click(); });
-  // Number keys 1-5 jump to five chosen stations; the picks live in 設定 (this tab only).
+  for (const cinemaSeat of document.querySelectorAll(".js-cinema")) {
+    cinemaSeat.addEventListener("pointerenter", previewCinema);
+    cinemaSeat.addEventListener("focus", previewCinema);
+    for (const type of ["pointerleave", "blur"]) cinemaSeat.addEventListener(type, () => showSeatCard(walker.station, false));
+    cinemaSeat.addEventListener("click", () => { setHudOpen(false); document.querySelector("[data-cinema]").click(); });
+  }
+  // Number keys 1-5 jump to five chosen stations; the picks live beside the seat map (this tab only), badged on it.
   const stationHotkeys = ["stage", "rock-c", "lower-c", "middle-c", "upper-c"];
+  const drawBadges = () => {
+    $("#seat-badges").innerHTML = stationHotkeys.map((id, index) => {
+      const [x, y] = badgeAt[id];
+      return `<circle cx="${x}" cy="${y}" r="8"></circle><text x="${x}" y="${y}">${index + 1}</text>`;
+    }).join("");
+  };
   stationHotkeys.forEach((id, index) => {
     const select = document.createElement("select");
     select.className = "setting-select";
     select.setAttribute("aria-label", `快捷鍵 ${index + 1}`);
     for (const station of walker.stations) select.add(new Option(station.label, station.id, false, station.id === id));
-    select.addEventListener("change", () => { stationHotkeys[index] = select.value; });
+    select.addEventListener("change", () => { stationHotkeys[index] = select.value; drawBadges(); });
     const label = document.createElement("label");
     label.append(Object.assign(document.createElement("kbd"), { textContent: index + 1 }), select);
     $("#station-hotkeys").append(label);
   });
+  drawBadges();
 
   // Hide every overlay and keep only the scene; U, the drawer button or the top-right corner button brings it back.
   // Modes (設定 → 介面顯示): show, hide, or auto = hidden until the cursor moves, hidden again after 2.5 s still.
@@ -178,7 +201,7 @@ export function setupUI(walker, audio) {
     helpLayer.classList.toggle("open", open);
     helpLayer.setAttribute("aria-hidden", String(!open));
     helpToggle.setAttribute("aria-expanded", String(open));
-    helpToggle.setAttribute("aria-label", `${open ? "關閉" : "打開"}設定與操作指南（H）`);
+    helpToggle.setAttribute("aria-label", open ? "關閉設定" : "打開設定");
     document.body.classList.toggle("help-open", open);
     walker.inputPaused = open;
     if (open) {
@@ -197,8 +220,8 @@ export function setupUI(walker, audio) {
   window.addEventListener("mousemove", event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 6) setInput("kbm"); }, true);
   walker.onGamepadInput = () => setInput("pad");
   const inputTab = () => ({ kbm: "keyboard", pad: "gamepad", touch: "touch" })[document.body.dataset.input];
-  // The guide opens on 設定, the tab people come back for; the control tabs are one click away.
-  const showInputTab = () => selectHelpTab("settings");
+  // 設定 and H / ⋯ › 操作指南 open the same panel on different tabs: settings, or the controls for the current device.
+  const showInputTab = () => selectHelpTab(inputTab());
 
   const selectHelpTab = name => {
     for (const tab of document.querySelectorAll("[data-help-tab]")) {
@@ -207,6 +230,8 @@ export function setupUI(walker, audio) {
       tab.tabIndex = selected ? 0 : -1;
     }
     for (const content of document.querySelectorAll("[data-help-content]")) content.hidden = content.dataset.helpContent !== name;
+    $("#help-title").textContent = name === "settings" ? "設定" : "操作指南";
+    $(".help-intro").hidden = name === "settings";
   };
 
   // View settings, kept in memory for this tab only. Styled sliders show their fill through --fill; media.js
@@ -223,9 +248,18 @@ export function setupUI(walker, audio) {
   requestAnimationFrame(() => document.querySelectorAll("input[type=range]").forEach(paintRange));
 
   helpToggle.addEventListener("click", () => {
-    if (!helpLayer.classList.contains("open")) showInputTab();
+    if (!helpLayer.classList.contains("open")) selectHelpTab("settings");
     setHelpOpen(!helpLayer.classList.contains("open"));
   });
+  $("#guide-open").addEventListener("click", () => { showInputTab(); setHelpOpen(true); });
+  // ⋯ menu: the rarely used switches. Any pick, a click elsewhere or Esc closes it.
+  const moreToggle = $("#more-toggle");
+  const moreMenu = $("#more-menu");
+  const setMoreOpen = open => { moreMenu.hidden = !open; moreToggle.setAttribute("aria-expanded", String(open)); };
+  moreToggle.addEventListener("click", () => setMoreOpen(moreMenu.hidden));
+  moreMenu.addEventListener("click", () => setMoreOpen(false));
+  document.addEventListener("pointerdown", event => { if (!event.target.closest(".more")) setMoreOpen(false); });
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && !moreMenu.hidden) { setMoreOpen(false); moreToggle.focus(); event.stopImmediatePropagation(); } }, true);
   $("#control-note").addEventListener("click", () => { showInputTab(); setHelpOpen(true); });
   helpClose.addEventListener("click", () => setHelpOpen(false));
   $("#help-backdrop").addEventListener("click", () => setHelpOpen(false));
@@ -293,7 +327,7 @@ export function setupUI(walker, audio) {
   });
 
   // The main action on the title screen: go in and open the playlist so the files land in the venue straight away.
-  $("#intro-media").addEventListener("click", () => { $("#enter").click(); $("#media-toggle").click(); });
+  $("#intro-media").addEventListener("click", () => { $("#enter").click(); $("#media-toggle").click(); $("#media-files").click(); });
   $("#enter").addEventListener("click", () => {
     intro.classList.add("hidden");
     hud.classList.add("visible");
@@ -338,8 +372,8 @@ export function setupUI(walker, audio) {
 
   soundButton.addEventListener("click", async () => {
     const enabled = await audio.toggle();
-    soundButton.innerHTML = icon(enabled ? "volume" : "volume-off");
-    soundButton.dataset.tip = enabled ? "環境音：開 · N" : "環境音 · N";
+    soundButton.querySelector("svg").outerHTML = icon(enabled ? "volume" : "volume-off");
+    soundButton.querySelector("span").textContent = enabled ? "環境音：開" : "環境音";
     soundButton.setAttribute("aria-label", enabled ? "關閉環境音" : "開啟環境音");
   });
 

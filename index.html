@@ -35,10 +35,16 @@
         <div class="topbar-actions">
           <button id="media-toggle" class="icon-button media-toggle" type="button" aria-label="打開播放清單（M）" aria-controls="media-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>播放清單</span><kbd>M</kbd></button>
           <span class="topbar-sep" aria-hidden="true"></span>
-          <button id="help-toggle" class="icon-button help-toggle tip" type="button" data-tip="設定與操作指南 · H" aria-label="打開設定與操作指南（H）" aria-controls="help-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
-          <button id="sound" class="icon-button tip" type="button" data-tip="環境音 · N" aria-label="開啟環境音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"/></svg></button>
-          <button id="hide-ui" class="icon-button tip" type="button" data-tip="隱藏介面 · U" aria-label="隱藏介面（U）"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button>
-          <button id="fullscreen" class="icon-button tip" type="button" data-tip="全螢幕 · F" aria-label="全螢幕" hidden><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          <button id="help-toggle" class="icon-button help-toggle" type="button" aria-label="打開設定" aria-controls="help-layer" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>設定</span></button>
+          <div class="more">
+            <button id="more-toggle" class="icon-button more-toggle" type="button" aria-label="更多" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button>
+            <div class="more-menu" id="more-menu" role="menu" hidden>
+              <button id="sound" class="more-item" type="button" role="menuitem" aria-label="開啟環境音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"/></svg><span>環境音</span><kbd class="kbm-only">N</kbd></button>
+              <button id="hide-ui" class="more-item" type="button" role="menuitem" aria-label="隱藏介面（U）"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg><span>隱藏介面</span><kbd class="kbm-only">U</kbd></button>
+              <button id="fullscreen" class="more-item" type="button" role="menuitem" aria-label="全螢幕" hidden><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg><span>全螢幕</span><kbd class="kbm-only">F</kbd></button>
+              <button id="guide-open" class="more-item" type="button" role="menuitem"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>操作指南</span><kbd class="kbm-only">H</kbd></button>
+            </div>
+          </div>
         </div>
       </header>
       <section class="intro" id="intro">
@@ -65,7 +71,7 @@
         </button>
         <div class="hud-drawer" id="hud-drawer" role="dialog" aria-labelledby="seat-title">
           <div class="seat-head">
-            <div><h2 id="seat-title">換位置</h2><p>點座位圖直接前往：主舞台、各區座位或觀影模式。</p></div>
+            <div><h2 id="seat-title">換位置</h2><p>選一個位置直接前往：主舞台、各區座位或觀影模式。</p></div>
             <button id="hud-close" class="help-close" type="button" aria-label="關閉位置選單（Esc）"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </div>
           <div class="seat-body">
@@ -76,10 +82,10 @@
             </div>
             <div class="seat-side">
               <div class="seat-card" aria-live="polite"><span class="seat-card-label" id="seat-card-label">你現在的位置</span><strong id="seat-name">舞台上</strong><small id="seat-desc">可在舞台、延伸台和 B 舞台走動</small></div>
+              <div class="seat-hotkeys kbm-only"><span class="seat-side-title">快捷鍵 1–5</span><small>在場內按數字直接到這些位置，圖上的金色號碼就是它們</small><div class="hotkey-grid" id="station-hotkeys"></div></div>
             </div>
           </div>
           <div class="hud-drawer-foot">
-            <span class="seat-tip kbm-only">在場內按 <kbd>1</kbd>–<kbd>5</kbd> 直接切換，不用打開這裡</span>
             <button id="control-note" class="control-note" type="button" aria-controls="help-layer"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>操作指南 <kbd class="kbm-only">H</kbd></button>
             <button id="exit" class="text-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>回到開場</button>
           </div>
@@ -98,7 +104,7 @@
               <h2 id="help-title">操作指南</h2>
               <p class="help-intro">選一個位置，轉頭看看全場。只有舞台上可以走動。</p>
             </div>
-            <button id="help-close" class="help-close" type="button" aria-label="關閉操作指南"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+            <button id="help-close" class="help-close" type="button" aria-label="關閉"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </div>
           <div class="help-tabs" role="tablist" aria-label="操作方式">
             <button id="tab-keyboard" class="help-tab" type="button" role="tab" aria-selected="true" aria-controls="guide-keyboard" data-help-tab="keyboard"><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg><span>鍵盤滑鼠</span></button>
@@ -106,36 +112,39 @@
             <button id="tab-touch" class="help-tab" type="button" role="tab" aria-selected="false" aria-controls="guide-touch" data-help-tab="touch"><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg><span>觸控</span></button>
             <button id="tab-settings" class="help-tab" type="button" role="tab" aria-selected="false" aria-controls="guide-settings" data-help-tab="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>設定</span></button>
           </div>
-          <section class="guide-content" id="guide-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" data-help-content="keyboard"><div class="binding-list"><div class="binding-row"><div class="binding-info"><strong>環視</strong><small>點一下畫面鎖定滑鼠，之後移動滑鼠就能 360° 轉；按 Esc 放開滑鼠</small></div><div class="key-stack"><span class="key-label">滑鼠</span><span class="key-or">或</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>換位置</strong><small>依序切換所有位置；也可以從左上選單直接選</small></div><div class="key-stack"><kbd>Q</kbd><kbd>E</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上飛行</strong><small>只有「舞台上」：上升、下降，最高約 18 米；範圍仍是舞台</small></div><div class="key-stack"><kbd>R</kbd><kbd>C</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>快速換位置</strong><small>預設：舞台、搖滾區中、下層中、中層中、上層中；可在「設定」改。按 L 打開位置選單，方向鍵選、Enter 確定</small></div><div class="key-stack"><kbd>1</kbd><span class="key-or">–</span><kbd>5</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>隱藏介面</strong><small>只留下場景；滑鼠移到右上角也會出現「顯示介面」按鈕</small></div><div class="key-stack"><kbd>U</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上走動</strong><small>只有在「舞台上」可以移動；按住 Shift 跑</small></div><div class="key-stack"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="key-or">+</span><kbd>Shift</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>跳</strong><small>每個位置都能原地跳</small></div><div class="key-stack"><kbd>J</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>觀影模式</strong><small>坐到搖滾區中（混音台後方）看大螢幕；Esc 退出</small></div><div class="key-stack"><kbd>T</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>媒體</strong><small>開播放台 / 播放暫停 / 上一首、下一首；鍵盤媒體鍵也可用</small></div><div class="key-stack"><kbd>M</kbd><span class="key-or">·</span><kbd>Space</kbd><span class="key-or">·</span><kbd>[</kbd><kbd>]</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>全螢幕 / 環境音</strong><small>切換全螢幕；開關合成環境音</small></div><div class="key-stack"><kbd>F</kbd><span class="key-or">·</span><kbd>N</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>選單</strong><small>打開左上的位置選單</small></div><div class="key-stack"><kbd>Esc</kbd></div></div></div></section>
+          <section class="guide-content" id="guide-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" data-help-content="keyboard"><div class="binding-list"><div class="binding-row"><div class="binding-info"><strong>環視</strong><small>點一下畫面鎖定滑鼠，之後移動滑鼠就能 360° 轉；按 Esc 放開滑鼠</small></div><div class="key-stack"><span class="key-label">滑鼠</span><span class="key-or">或</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>換位置</strong><small>依序切換所有位置；也可以從左上選單直接選</small></div><div class="key-stack"><kbd>Q</kbd><kbd>E</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上飛行</strong><small>只有「舞台上」：上升、下降，最高約 18 米；範圍仍是舞台</small></div><div class="key-stack"><kbd>R</kbd><kbd>C</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>快速換位置</strong><small>預設：舞台、搖滾區中、下層中、中層中、上層中；可在位置選單（L）裡改。按 L 打開位置選單，方向鍵選、Enter 確定</small></div><div class="key-stack"><kbd>1</kbd><span class="key-or">–</span><kbd>5</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>隱藏介面</strong><small>只留下場景；滑鼠移到右上角也會出現「顯示介面」按鈕</small></div><div class="key-stack"><kbd>U</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上走動</strong><small>只有在「舞台上」可以移動；按住 Shift 跑</small></div><div class="key-stack"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="key-or">+</span><kbd>Shift</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>跳</strong><small>每個位置都能原地跳</small></div><div class="key-stack"><kbd>J</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>觀影模式</strong><small>坐到搖滾區中（混音台後方）看大螢幕；Esc 退出</small></div><div class="key-stack"><kbd>T</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>媒體</strong><small>開播放台 / 播放暫停 / 上一首、下一首；鍵盤媒體鍵也可用</small></div><div class="key-stack"><kbd>M</kbd><span class="key-or">·</span><kbd>Space</kbd><span class="key-or">·</span><kbd>[</kbd><kbd>]</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>全螢幕 / 環境音</strong><small>切換全螢幕；開關合成環境音</small></div><div class="key-stack"><kbd>F</kbd><span class="key-or">·</span><kbd>N</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>選單</strong><small>打開左上的位置選單</small></div><div class="key-stack"><kbd>Esc</kbd></div></div></div></section>
           <section class="guide-content" id="guide-gamepad" role="tabpanel" aria-labelledby="tab-gamepad" data-help-content="gamepad" hidden><div class="pad-status"><span class="pad-status-dot" aria-hidden="true"></span><span id="pad-status" role="status" aria-live="polite">尚未偵測到手柄</span></div><div class="binding-list"><div class="binding-row"><div class="binding-info"><strong>環視</strong><small>上下左右觀看</small></div><div class="key-stack"><span class="key-label">右搖桿</span></div></div><div class="binding-row"><div class="binding-info"><strong>換位置</strong><small>上一個 / 下一個位置</small></div><div class="key-stack"><kbd>LB</kbd><span class="key-or">/</span><kbd>RB</kbd></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上走動</strong><small>只有在「舞台上」可以移動；推到底就跑</small></div><div class="key-stack"><span class="key-label">左搖桿</span></div></div><div class="binding-row"><div class="binding-info"><strong>跳 / 進入場館</strong><small>場內原地跳；在開場畫面按就進場</small></div><div class="key-stack"><kbd class="pad pad-a">A</kbd><span class="key-or">/</span><kbd>×</kbd></div></div></div><p class="guide-tip"><span class="tip-mark"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><span>支援 Xbox / PlayStation 標準手柄；剛連接時按任意鍵喚醒瀏覽器。</span></p></section>
           <section class="guide-content" id="guide-touch" role="tabpanel" aria-labelledby="tab-touch" data-help-content="touch" hidden><div class="binding-list"><div class="binding-row"><div class="binding-info"><strong>環視</strong><small>手指拖到哪，就往哪看</small></div><div class="key-stack"><span class="key-label">拖動畫面</span></div></div><div class="binding-row"><div class="binding-info"><strong>換位置</strong><small>點左上的位置標籤，選一個位置</small></div><div class="key-stack"><span class="key-label">位置選單</span></div></div><div class="binding-row"><div class="binding-info"><strong>舞台上走動</strong><small>在「舞台上」時，左側按住拖動出現搖桿</small></div><div class="key-stack"><span class="key-label">左側搖桿</span></div></div><div class="binding-row"><div class="binding-info"><strong>跳</strong><small>右下角的「跳」按鈕，每個位置都能用</small></div><div class="key-stack"><span class="key-label">跳</span></div></div></div><p class="guide-tip"><span class="tip-mark"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><span>iPhone 橫向時網址列會佔空間：用 Safari「分享」→「加入主畫面」，從主畫面打開就是全螢幕。</span></p></section>
           <section class="guide-content" id="guide-settings" role="tabpanel" aria-labelledby="tab-settings" data-help-content="settings" hidden>
             <div class="binding-list">
-              <div class="binding-row setting-row hotkey-row"><span class="binding-info"><strong>位置快捷鍵</strong><small>按數字鍵 1–5 直接到這些位置</small></span><div class="hotkey-grid" id="station-hotkeys"></div></div>
+              <p class="setting-heading">視角與操作</p>
               <label class="binding-row setting-row"><span class="binding-info"><strong>視角靈敏度</strong><small id="look-sensitivity-value">1.0×</small></span><input id="look-sensitivity" type="range" min="0.3" max="3" step="0.1" value="1"></label>
-              <label class="binding-row setting-row"><span class="binding-info"><strong>介面顯示</strong><small>U 鍵在顯示和隱藏之間切換</small></span><select id="ui-mode" class="setting-select"><option value="show" selected>一直顯示</option><option value="hide">隱藏（U 或右上角顯示）</option><option value="auto">自動（移動滑鼠時顯示）</option></select></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>反轉上下視角</strong><small>拖動、方向鍵與右搖桿</small></span><input id="invert-y" type="checkbox"></label>
+              <p class="setting-heading">介面</p>
+              <label class="binding-row setting-row"><span class="binding-info"><strong>介面顯示</strong><small>U 鍵在顯示和隱藏之間切換</small></span><select id="ui-mode" class="setting-select"><option value="show" selected>一直顯示</option><option value="hide">隱藏（U 或右上角顯示）</option><option value="auto">自動（移動滑鼠時顯示）</option></select></label>
+              <p class="setting-heading">觀眾與螢光棒</p>
               <label class="binding-row setting-row"><span class="binding-info"><strong>螢光棒</strong><small>全場觀眾手上的燈</small></span><select id="stick-mode" class="setting-select"><option value="music" selected>跟著音樂（節拍換色）</option><option value="solid">單色</option><option value="cycle">多色輪替</option><option value="rainbow">彩虹環場</option><option value="sections">分區對色</option><option value="sparkle">星空閃爍</option><option value="wave">人浪</option><option value="off">關閉</option></select></label>
               <label class="binding-row setting-row" id="stick-color-row" hidden><span class="binding-info"><strong>螢光棒顏色</strong><small>單色、分區、星空和人浪使用</small></span><input id="stick-color" type="color" value="#7fe6ff"></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>顯示觀眾</strong><small>關閉只留螢光棒，較省效能</small></span><input id="show-crowd" type="checkbox" checked></label>
-              <label class="binding-row setting-row"><span class="binding-info"><strong>場館主題</strong><small>大螢幕、記分板和看台燈帶的文字</small></span><select id="venue-theme" class="setting-select"><option value="mayday">五月天</option><option value="venue">台北大巨蛋（中性）</option><option value="custom">自訂文字</option></select></label>
-              <div class="theme-custom" id="theme-custom" hidden>
-                <label><span>主標題</span><input id="theme-title" type="text" maxlength="24" placeholder="例如：生日派對" autocomplete="off"></label>
-                <label><span>副標題</span><input id="theme-subtitle" type="text" maxlength="40" placeholder="例如：2026 · 台北" autocomplete="off"></label>
-                <label><span>燈光主色</span><input id="theme-color" type="color" value="#dfb766"></label>
-              </div>
               <p class="setting-heading">舞台燈光</p>
               <div class="lighting-control"><label><input id="light-reactive" type="checkbox" checked><span><strong>讓舞台燈光隨音樂律動</strong><small>可關閉節奏反應，減少動態光效</small></span></label><input id="light-response" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="音樂燈光反應強度"></div>
               <div class="volume-grid stage-light-grid">
                 <label><span>光束亮度</span><input id="beam-level" type="range" min="0" max="1.5" step="0.05" value="1"><output id="beam-level-value">100%</output></label>
                 <label><span>燈光顏色</span><select id="light-color-mode" class="setting-select"><option value="auto" selected>自動（跟著歌曲）</option><option value="fixed">固定一個顏色</option></select><input id="light-color" type="color" value="#65d9ff" aria-label="固定燈光顏色" hidden></label>
               </div>
+              <p class="setting-heading">場館</p>
+              <label class="binding-row setting-row"><span class="binding-info"><strong>場館主題</strong><small>大螢幕、記分板和看台燈帶的文字</small></span><select id="venue-theme" class="setting-select"><option value="mayday">五月天</option><option value="venue">台北大巨蛋（中性）</option><option value="custom">自訂文字</option></select></label>
+              <div class="theme-custom" id="theme-custom" hidden>
+                <label><span>主標題</span><input id="theme-title" type="text" maxlength="24" placeholder="例如：生日派對" autocomplete="off"></label>
+                <label><span>副標題</span><input id="theme-subtitle" type="text" maxlength="40" placeholder="例如：2026 · 台北" autocomplete="off"></label>
+                <label><span>燈光主色</span><input id="theme-color" type="color" value="#dfb766"></label>
+              </div>
               <label class="binding-row setting-row"><span class="binding-info"><strong>大螢幕顯示正在播放</strong><small>只播音樂時，主螢幕顯示歌名和頻譜</small></span><input id="screen-now-playing" type="checkbox" checked></label>
             </div>
             <p class="guide-tip"><span class="tip-mark"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><span>設定只在這個分頁有效，不會保存；重新整理後恢復預設。</span></p>
           </section>
           
-          <p class="help-footer kbm-only"><kbd>H</kbd> 開啟指南 <span>·</span> <kbd>Esc</kbd> 關閉指南</p>
+          <p class="help-footer kbm-only"><kbd>H</kbd> 操作指南 <span>·</span> <kbd>Esc</kbd> 關閉</p>
         </aside>
       </div>
       <div class="media-layer" id="media-layer" aria-hidden="true">
@@ -146,6 +155,8 @@
             <kbd class="kbm-only">M</kbd>
             <button id="media-close" class="media-close" type="button" aria-label="關閉播放清單"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </header>
+          <button id="media-add" class="media-pick media-add" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入音樂或影片</strong><small>可一次選多個 · 也可以拖進畫面</small></button>
+          <input id="media-files" class="visually-hidden" type="file" accept="audio/*,video/*,.srt,.vtt" multiple aria-label="選擇本地音樂、影片或字幕檔案">
           <div class="media-tabs" role="tablist" aria-label="媒體類型">
             <button id="media-tab-audio" class="media-tab" type="button" role="tab" aria-selected="true" aria-controls="media-audio" data-media-tab="audio"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg><span>音樂</span><span class="tab-count" id="track-count">0</span></button>
             <button id="media-tab-video" class="media-tab" type="button" role="tab" aria-selected="false" aria-controls="media-video" data-media-tab="video"><svg class="icon" aria-hidden="true"><use href="#i-screen-play"/></svg><span>影片</span><span class="tab-count" id="video-count">0</span></button>
@@ -156,8 +167,6 @@
               <div class="seek-line"><span id="audio-current">0:00</span><input id="audio-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="音樂播放進度"><span id="audio-duration">0:00</span></div>
               <div class="transport-row"><button id="audio-shuffle" class="transport-button loop-button" type="button" aria-label="隨機播放關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button><button id="audio-previous" class="transport-button" type="button" aria-label="上一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="audio-play" class="transport-play" type="button" aria-label="播放音樂" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放</span></button><button id="audio-next" class="transport-button" type="button" aria-label="下一首" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="audio-loop" class="transport-button loop-button" type="button" aria-label="循環關閉（點擊切換）" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
             </div>
-            <button id="audio-choose" class="media-pick" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入音樂</strong><small>可一次選多首 · 也可以拖進畫面</small></button>
-            <input id="audio-files" class="visually-hidden" type="file" accept="audio/*" multiple aria-label="選擇本地音訊檔案">
             <div class="track-list" id="track-list" aria-label="曲目"><p class="empty-list">尚未加入曲目</p></div>
             <details class="media-more"><summary><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>聲音設定<small>音量、場館混響、音量平衡</small></summary>
             <div class="volume-grid">
@@ -176,8 +185,6 @@
               <div class="seek-line"><span id="video-current">0:00</span><input id="video-seek" class="media-seek" type="range" min="0" max="1000" value="0" aria-label="舞台影片播放進度"><span id="video-duration">0:00</span></div>
               <div class="transport-row"><button id="video-previous" class="transport-button" type="button" aria-label="上一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="video-play" class="transport-play" type="button" aria-label="播放舞台影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放影片</span></button><button id="video-next" class="transport-button" type="button" aria-label="下一部影片" disabled><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button id="video-loop" class="transport-button loop-button" type="button" aria-label="影片循環關閉" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
             </div>
-            <button id="video-choose" class="media-pick" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入影片</strong><small>可一次選多部，依序投上大螢幕</small></button>
-            <input id="video-file" class="visually-hidden" type="file" accept="video/*" multiple aria-label="選擇本地影片檔案">
             <div class="track-list" id="video-list" aria-label="影片"><p class="empty-list">尚未加入影片</p></div>
             <button class="cinema-button media-cinema" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>坐到搖滾區 · 中，主螢幕佔滿畫面</small></span><kbd class="kbm-only">T</kbd></button>
             <details class="media-more"><summary><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>螢幕與字幕<small>播放到哪些螢幕、音量、字幕</small></summary>
@@ -190,7 +197,7 @@
             <div class="caption-row"><label class="caption-pick" for="caption-file"><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg>新增字幕（.srt / .vtt）</label><input id="caption-file" class="visually-hidden" type="file" accept=".vtt,.srt,text/vtt" aria-label="選擇 SRT 或 WebVTT 字幕檔案"><span id="caption-name">選填</span></div>
             </details>
           </section>
-          <div class="media-status" id="media-status" role="status" aria-live="polite">點擊播放後，媒體才會開始播放。</div>
+          <div class="media-status" id="media-status" role="status" aria-live="polite"></div>
           <div class="media-footer"><p>檔案只在這個分頁播放，不上傳、不保存。</p><button id="media-clear" class="media-clear" type="button" disabled>清空清單</button></div>
         </aside>
       </div>
@@ -200,7 +207,7 @@
       <section class="now-bar" id="now-playing" aria-label="正在播放" hidden>
         <button id="now-open" class="now-open" type="button" aria-label="打開播放清單（M）">
           <span class="now-cover" aria-hidden="true"><span class="now-eq"><i></i><i></i><i></i><i></i></span></span>
-          <span class="now-text"><span class="now-title-row"><strong id="now-title"></strong><span class="now-badge" id="now-badge" hidden>燈光跟拍</span></span><small id="now-sub"></small></span>
+          <span class="now-text"><span class="now-title-row"><strong id="now-title"></strong><span class="now-badge" id="now-badge" hidden>燈光跟著音樂</span></span><small id="now-sub"></small></span>
         </button>
         <div class="now-transport">
           <button id="now-shuffle" class="now-btn" type="button" aria-label="隨機播放"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
@@ -209,6 +216,7 @@
           <button id="now-next" class="now-btn" type="button" aria-label="下一首（]）"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
           <button id="now-loop" class="now-btn" type="button" aria-label="循環"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></button>
         </div>
+        <button id="now-expand" class="now-btn now-expand" type="button" aria-label="展開播放器" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
         <label class="now-volume"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg><input id="now-volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="總音量"></label>
         <div class="now-seek"><span id="now-current">0:00</span><input id="now-seek" type="range" min="0" max="1000" value="0" aria-label="播放進度"><span id="now-duration">0:00</span></div>
       </section>

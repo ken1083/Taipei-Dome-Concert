@@ -177,7 +177,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (event.code === "KeyH" && !event.target.matches?.("input[type=text], input[type=search], textarea") && !event.repeat) {
       event.preventDefault();
       setPanelOpen(false);
-      $("#help-toggle").click();
+      $("#guide-open").click();
       return;
     }
     if (event.key === "Tab") {
@@ -207,10 +207,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     const list = $("#track-list");
     list.replaceChildren();
     $("#track-count").textContent = tracks.length;
+    $("#media-audio").classList.toggle("is-empty", !tracks.length); // no transport to show for an empty list
     if (!tracks.length) {
       const empty = document.createElement("p");
       empty.className = "empty-list";
-      empty.textContent = "尚未加入曲目";
+      empty.textContent = "音樂從場館音響播出，燈光跟著節拍";
       list.append(empty);
     } else {
       tracks.forEach((track, index) => {
@@ -437,7 +438,6 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       setStatus("無法播放這部影片。請確認瀏覽器支援此格式，或重新選擇檔案。", "error");
     }
   };
-  $("#audio-choose").addEventListener("click", () => $("#audio-files").click());
   const addAudioFiles = files => {
     const rejected = files.filter(file => file.size === 0 || (file.type && !file.type.startsWith("audio/")));
     const accepted = files.filter(file => file.size > 0 && (!file.type || file.type.startsWith("audio/")));
@@ -449,11 +449,6 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     else if (!files.length) return;
     else setStatus("沒有可加入的音訊檔案。", "error");
   };
-  $("#audio-files").addEventListener("change", event => {
-    const files = [...event.target.files];
-    event.target.value = "";
-    addAudioFiles(files);
-  });
   $("#audio-play").addEventListener("click", () => {
     if (syncEnabled()) {
       if (!videoElement.paused && !audioElement.paused) videoElement.pause();
@@ -558,16 +553,16 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     caption.textContent = cue?.caption || "";
     caption.hidden = !cue;
   };
-  $("#video-choose").addEventListener("click", () => $("#video-file").click());
   // Video playlist: same row layout as the music list; each file keeps its own temporary URL until removed or cleared.
   const renderVideos = () => {
     const list = $("#video-list");
     list.replaceChildren();
     $("#video-count").textContent = videos.length;
+    $("#media-video").classList.toggle("is-empty", !videos.length);
     if (!videos.length) {
       const empty = document.createElement("p");
       empty.className = "empty-list";
-      empty.textContent = "尚未加入影片";
+      empty.textContent = "影片投上大螢幕，可另加 .srt / .vtt 字幕";
       list.append(empty);
     }
     videos.forEach((video, index) => {
@@ -653,11 +648,6 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (accepted.length < files.length) setStatus(`${accepted.length} 部已加入；${files.length - accepted.length} 個檔案不是可辨識的影片檔。`, "error");
     else if (accepted.length && activeVideo >= 0 && videos.length > 1) setStatus(`已加入 ${accepted.length} 部影片。`, "ready");
   };
-  $("#video-file").addEventListener("change", event => {
-    const files = [...event.target.files];
-    event.target.value = "";
-    if (files.length) addVideoFiles(files);
-  });
   $("#video-previous").addEventListener("click", () => loadVideo(activeVideo - 1, true));
   $("#video-next").addEventListener("click", () => loadVideo(activeVideo + 1, true));
   videoElement.addEventListener("loadedmetadata", () => {
@@ -768,6 +758,24 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   const isCaption = file => /\.(vtt|srt)$/i.test(file.name) || file.type === "text/vtt";
   const isVideo = file => file.type.startsWith("video/") || /\.(mp4|m4v|webm|mov|ogv)$/i.test(file.name);
   const isAudio = file => file.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus)$/i.test(file.name);
+  // One way in for every file (the add button and drops): sort by type, then show the tab the new files landed in.
+  const addFiles = files => {
+    const audioFiles = files.filter(file => isAudio(file) && !isVideo(file));
+    const videoFiles = files.filter(isVideo);
+    const captionFile = files.find(isCaption);
+    if (audioFiles.length) addAudioFiles(audioFiles);
+    if (videoFiles.length) addVideoFiles(videoFiles);
+    if (captionFile) loadCaptions(captionFile);
+    if (!audioFiles.length && !videoFiles.length && !captionFile) { setStatus("這些檔案不是音訊、影片或 .srt / .vtt 字幕。", "error"); return; }
+    selectTab(audioFiles.length ? "audio" : "video");
+    showNow();
+  };
+  $("#media-add").addEventListener("click", () => $("#media-files").click());
+  $("#media-files").addEventListener("change", event => {
+    const files = [...event.target.files];
+    event.target.value = "";
+    if (files.length) addFiles(files);
+  });
   let dragDepth = 0;
   const hasFiles = event => [...(event.dataTransfer?.types || [])].includes("Files");
   window.addEventListener("dragenter", event => {
@@ -786,15 +794,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     event.preventDefault();
     dragDepth = 0;
     document.body.classList.remove("dropping");
-    const files = [...event.dataTransfer.files];
-    const audioFiles = files.filter(file => isAudio(file) && !isVideo(file));
-    const videoFiles = files.filter(isVideo);
-    const captionFile = files.find(isCaption);
-    if (audioFiles.length) addAudioFiles(audioFiles);
-    if (videoFiles.length) addVideoFiles(videoFiles);
-    if (captionFile) loadCaptions(captionFile);
-    if (!audioFiles.length && !videoFiles.length && !captionFile) setStatus("拖入的檔案不是音訊、影片或 .srt / .vtt 字幕。", "error");
-    else showNow();
+    addFiles([...event.dataTransfer.files]);
   });
 
   const bindVolume = (input, output, kind, fallbackElement = null) => {
@@ -921,7 +921,8 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     const title = video ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
     nowChip.hidden = !title;
     document.body.classList.toggle("has-now", Boolean(title));
-    nowTitle.textContent = stripExtension(title);
+    // File names often carry download junk at the ends ("_clip.mp4"): show the name without it.
+    nowTitle.textContent = stripExtension(title).replace(/^[\s_.-]+|[\s_.-]+$/g, "") || title;
     // Shuffle picks the next track at random, so only a straight playlist can name it.
     const next = !video && !shuffle && activeTrack >= 0 ? upcoming() : -1;
     $("#now-sub").textContent = video
@@ -930,6 +931,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     $("#now-shuffle").hidden = video;
     $("#now-loop").hidden = video;
     $("#now-badge").hidden = !(playing() && $("#light-reactive").checked);
+    $("#now-badge").textContent = video ? "燈光跟著影片" : "燈光跟著音樂";
     nowPlay.innerHTML = icon(playing() ? "pause" : "play");
     document.body.classList.toggle("media-playing", playing());
     const musicOnly = !audioElement.paused && videoElement.paused && activeTrack >= 0;
@@ -1024,11 +1026,17 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     urls.clear();
   });
 
+  // Phones (portrait) keep the bar to one row; the chevron opens the full transport and seek line.
+  $("#now-expand").addEventListener("click", () => {
+    const open = document.body.classList.toggle("now-expanded");
+    $("#now-expand").setAttribute("aria-expanded", String(open));
+    $("#now-expand").setAttribute("aria-label", open ? "收起播放器" : "展開播放器");
+  });
+
   selectTab("audio");
   updateModeButtons();
   renderTracks();
   renderVideos();
   updateAudioButton();
   updateVideoProgress();
-  setStatus("媒體只在你點擊播放後開始。", "info");
 }

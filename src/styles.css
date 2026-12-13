@@ -198,6 +198,26 @@ body:not(.playing) .vignette { background: linear-gradient(90deg, rgba(6,7,11,.9
 .lg-free { background: rgba(255,255,255,.14); }
 .seat-legend-note { margin-left: auto; }
 .seat-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.seat-map .seat-cinema text { fill: var(--accent-hi); font-size: 10px; }
+.seat-cinema-link { stroke: var(--accent-line); stroke-dasharray: 3 3; }
+.seat-badges circle { fill: var(--bg); stroke: var(--accent); }
+.seat-map .seat-badges text { fill: var(--accent-hi); font: 700 10px var(--font-mono); }
+.seat-side-title { color: var(--ink); font-size: var(--fs-md); font-weight: 600; }
+.seat-hotkeys { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--fill-1); }
+.seat-hotkeys .setting-select { max-width: none; }
+.seat-hotkeys small { color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.45; }
+/* Phone rows (see ui.js): hidden until the portrait phone layout below. */
+.seat-list { display: none; gap: 12px; }
+.seat-list-top, .seat-row > div { display: flex; gap: 6px; }
+.seat-row { display: grid; gap: 6px; }
+.seat-row > span, .seat-list-note { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); }
+.seat-row strong { color: var(--ink); }
+.seat-pick { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--fill-2); color: var(--ink); font-size: var(--fs-md); }
+.seat-list-top .seat-pick { min-height: 52px; font-weight: 600; }
+.seat-pick.active { border-color: var(--accent-hi); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seat-pick-cinema { border-color: var(--accent-line); background: var(--accent-soft); }
+/* Any open panel puts the controls hint away (it sat on top of the seat picker at 1280 x 720). */
+body.media-open .controls-hint, body.help-open .controls-hint, body:has(.hud.open) .controls-hint { opacity: 0; }
 .seat-card { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid var(--accent-line); border-radius: 16px; background: var(--accent-soft); }
 .seat-card.preview { border-style: dashed; }
 .seat-card-label { color: var(--accent); font: 600 var(--fs-xs) var(--font-mono); letter-spacing: .1em; }
@@ -383,6 +403,9 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .media-pick { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; padding: 8px 14px; border: 1.5px dashed var(--line-2); border-radius: var(--r-lg); background: transparent; color: var(--ink); text-align: left; transition: background var(--t-fast), border-color var(--t-fast); }
 .media-pick:hover { border-color: var(--accent); background: var(--accent-soft); }
 .media-pick:active { transform: scale(.99); }
+.media-add { margin: 0 0 12px; }
+.media-content.is-empty .media-player { display: none; }
+.media-status:empty { display: none; }
 .media-pick .icon { color: var(--accent); }
 .media-pick strong { font-size: var(--fs-md); font-weight: 700; }
 .media-pick small { color: var(--ink-3); font-size: var(--fs-xs); }
@@ -568,6 +591,23 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   body.has-now .touch-fly { bottom: calc(var(--safe-b) + 294px); }
   body.has-now .touch-stick { top: calc(100% - var(--safe-b) - 270px); }
 }
+/* Collapsed (default) phone bar: title, play, chevron. body.now-expanded brings back the stacked layout above. */
+@media (max-width: 760px) and (min-height: 431px) {
+  body:not(.now-expanded) .now-bar { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "info transport expand"; gap: 8px; padding: 10px 10px 10px 14px; }
+  body:not(.now-expanded) .now-seek, body:not(.now-expanded) .now-transport .now-btn, body:not(.now-expanded) .now-badge { display: none !important; }
+  body:not(.now-expanded) .now-cover { width: 40px; height: 40px; }
+  body:not(.now-expanded) .now-title-row strong { font-size: var(--fs-md); }
+  body:not(.now-expanded) .now-play { width: 48px; height: 48px; }
+  .now-bar .now-expand { display: inline-flex; grid-area: expand; justify-self: end; }
+  .now-expanded .now-bar { grid-template-areas: "info expand" "seek seek" "transport transport"; grid-template-columns: minmax(0, 1fr) auto; }
+  .now-expanded .now-expand .icon { transform: rotate(180deg); }
+  body.has-now:not(.now-expanded) .media-caption { bottom: calc(var(--safe-b) + 96px); }
+  body.has-now:not(.now-expanded) .touch-jump { bottom: calc(var(--safe-b) + 100px); }
+  body.has-now:not(.now-expanded) .touch-fly { bottom: calc(var(--safe-b) + 188px); }
+  body.has-now:not(.now-expanded) .touch-stick { top: calc(100% - var(--safe-b) - 164px); }
+  /* Title screen: only the playlist button; settings and ⋯ wait until you are inside. */
+  body:not(.playing) .help-toggle, body:not(.playing) .more { display: none; }
+}
 @media (max-width: 390px) {
   .help-panel, .media-panel { padding-right: calc(var(--safe-r) + 14px); padding-left: calc(var(--safe-l) + 14px); }
   .binding-row { padding-right: 10px; padding-left: 10px; }
@@ -581,6 +621,20 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .transport-button + .loop-button { margin-left: 4px; }
   .loop-button + .loop-button { margin-left: 0; }
 }
+@media (max-width: 560px) {
+  .seat-map { max-width: 300px; margin: 0 auto; pointer-events: none; }
+  .seat-legend { display: none; }
+  .seat-list { display: grid; }
+  .seat-side .seat-card { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud-drawer { width: calc(100vw - 24px - var(--safe-l) - var(--safe-r)); max-height: calc(100dvh - 16px); gap: 10px; padding: 12px 18px; }
+  .seat-head p, .seat-legend { display: none; }
+  .seat-body { flex-wrap: nowrap; gap: 14px; }
+  .seat-map-card { flex: 0 0 auto; padding: 8px; }
+  .seat-map { width: auto; height: calc(100dvh - 150px); }
+  .hud-drawer-foot { padding-top: 8px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
@@ -591,5 +645,16 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .stage-light-grid .setting-select { flex: 1; min-width: 0; }
 .stage-light-grid input[type=color] { width: 40px; height: 32px; padding: 0; border: 0; background: none; }
 body:not(.playing) #hide-ui { display: none; }
-.setting-heading { margin: 14px 0 0; color: var(--ink-3); font: 600 var(--fs-2xs) var(--font-mono); letter-spacing: .14em; }
+.setting-heading { margin: 0; padding: 14px 12px 6px; border-top: 1px solid var(--line); color: var(--ink-3); font: 600 var(--fs-2xs) var(--font-mono); letter-spacing: .14em; }
 .ui-auto .ui-reveal { display: none !important; }
+/* ⋯ menu in the topbar: 環境音, 隱藏介面, 全螢幕, 操作指南. */
+.more { position: relative; }
+.more-menu { position: absolute; top: calc(100% + 10px); right: 0; z-index: 6; min-width: 190px; display: grid; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-lg); background: rgba(12,14,20,.94); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--shadow); }
+.more-menu[hidden] { display: none; }
+.more-item { min-height: var(--tap); display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-size: var(--fs-sm); text-align: left; }
+.more-item .icon { color: var(--accent); }
+.more-item kbd { margin-left: auto; color: var(--ink-3); }
+.more-item:hover, .more-item:focus-visible { background: var(--fill-2); }
+.more-item[hidden] { display: none; }
+.now-expand { display: none; }
+.binding-list > .setting-heading:first-child { border-top: 0; }
