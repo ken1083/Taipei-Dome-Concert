@@ -251,12 +251,19 @@ export function buildCrowd(scene, audience) {
   }
   const lightSticks = buildLightSticks(scene, holders, random);
 
+  const peopleMeshes = [body, head, midBody, midHead, standNear, ...floorCards, ...standCards];
+  let showPeople = true;
   return {
     count: people.length + standCount,
+    setPeopleVisible(on) {
+      showPeople = on;
+      for (const mesh of peopleMeshes) mesh.visible = on;
+      lastSplit.set(Infinity, 0, 0); // the camera may have moved while hidden
+    },
     lightSticks,
     setReactiveScale: lightSticks.setReactiveScale,
     animate(time, levels, camera) {
-      if (camera) splitDetail(camera);
+      if (camera && showPeople) splitDetail(camera);
       lightSticks.animate(time, levels);
     }
   };

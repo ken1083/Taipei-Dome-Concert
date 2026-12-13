@@ -180,7 +180,10 @@ body:not(.playing) .vignette { background: linear-gradient(90deg, rgba(6,7,11,.9
 .seat-map-card { flex: 1 1 480px; min-width: 0; display: grid; gap: 10px; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.28); }
 .seat-map { width: 100%; height: auto; display: block; }
 .seat-map text { text-anchor: middle; dominant-baseline: middle; fill: var(--ink-2); font: 500 11px var(--font-ui); pointer-events: none; }
-.seat-stage { fill: #2a2f40; stroke: rgba(255,255,255,.25); }
+.seat-stage rect { fill: #2a2f40; stroke: rgba(255,255,255,.25); transition: fill var(--t-fast), stroke var(--t-fast); }
+.seat-cinema rect { fill: var(--accent-soft); stroke: var(--accent-line); transition: fill var(--t-fast), stroke var(--t-fast); }
+.seat:hover rect, .seat:focus-visible rect { fill: rgba(224,184,102,.28); stroke: var(--accent); }
+.seat.active rect { fill: var(--accent); stroke: var(--accent-hi); }
 .seat-map .seat-stage-label { fill: var(--ink); font-weight: 700; font-size: 12px; }
 .seat { cursor: pointer; outline: none; }
 .seat path { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.14); transition: fill var(--t-fast), stroke var(--t-fast); }
@@ -200,21 +203,14 @@ body:not(.playing) .vignette { background: linear-gradient(90deg, rgba(6,7,11,.9
 .seat-card-label { color: var(--accent); font: 600 var(--fs-xs) var(--font-mono); letter-spacing: .1em; }
 .seat-card strong { font-size: var(--fs-2xl); font-weight: 700; }
 .seat-card small { color: var(--ink-2); font-size: var(--fs-md); line-height: 1.6; }
-.seat-side-title { margin-top: 6px; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 600; }
 .seat-tip { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--ink-3); font-size: var(--fs-sm); }
 .cinema-button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); color: var(--ink); text-align: left; font-size: var(--fs-sm); transition: border-color var(--t-fast), background var(--t-fast); }
 .cinema-button:hover { border-color: var(--accent-line); background: var(--fill-2); }
-.station-wide > .icon, .cinema-button > .icon { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; padding: 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
+.cinema-button > .icon { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; padding: 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
 .cinema-button > span { flex: 1; }
 .cinema-button strong, .cinema-button small { display: block; }
 .cinema-button strong { font-size: var(--fs-md); font-weight: 600; }
 .cinema-button small { color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; }
-.station-wide { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); color: var(--ink); text-align: left; transition: border-color var(--t-fast), background var(--t-fast); }
-.station-wide:hover { border-color: var(--accent-line); background: var(--fill-2); }
-.station-wide strong, .station-wide small { display: block; }
-.station-wide strong { font-size: var(--fs-md); font-weight: 600; }
-.station-wide small { color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; }
-.station-wide.active { border-color: var(--accent); background: var(--accent-soft); }
 body:not(.on-stage) .on-stage-only { display: none !important; }
 .ios-tip { max-width: 30em; margin: 12px 0 0; padding: 8px 12px; border-left: 2px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: rgba(6,8,12,.55); color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.6; }
 .ios-tip[hidden] { display: none; }

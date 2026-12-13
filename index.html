@@ -65,7 +65,7 @@
         </button>
         <div class="hud-drawer" id="hud-drawer" role="dialog" aria-labelledby="seat-title">
           <div class="seat-head">
-            <div><h2 id="seat-title">換位置</h2><p>點座位圖直接前往，或選快速位置。</p></div>
+            <div><h2 id="seat-title">換位置</h2><p>點座位圖直接前往：主舞台、各區座位或觀影模式。</p></div>
             <button id="hud-close" class="help-close" type="button" aria-label="關閉位置選單（Esc）"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </div>
           <div class="seat-body">
@@ -76,9 +76,6 @@
             </div>
             <div class="seat-side">
               <div class="seat-card" aria-live="polite"><span class="seat-card-label" id="seat-card-label">你現在的位置</span><strong id="seat-name">舞台上</strong><small id="seat-desc">可在舞台、延伸台和 B 舞台走動</small></div>
-              <span class="seat-side-title">快速位置</span>
-              <button class="station-wide active" type="button" data-station="stage"><svg class="icon" aria-hidden="true"><use href="#i-stage"/></svg><span><strong>舞台上</strong><small>可在舞台、延伸台和 B 舞台走動</small></span></button>
-              <button class="cinema-button" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>主螢幕佔滿畫面，介面全部隱藏</small></span><kbd class="kbm-only">T</kbd></button>
             </div>
           </div>
           <div class="hud-drawer-foot">
@@ -120,6 +117,7 @@
               <label class="binding-row setting-row"><span class="binding-info"><strong>反轉上下視角</strong><small>拖動、方向鍵與右搖桿</small></span><input id="invert-y" type="checkbox"></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>螢光棒</strong><small>全場觀眾手上的燈</small></span><select id="stick-mode" class="setting-select"><option value="music" selected>跟著音樂（節拍換色）</option><option value="solid">單色</option><option value="cycle">多色輪替</option><option value="rainbow">彩虹環場</option><option value="sections">分區對色</option><option value="sparkle">星空閃爍</option><option value="wave">人浪</option><option value="off">關閉</option></select></label>
               <label class="binding-row setting-row" id="stick-color-row" hidden><span class="binding-info"><strong>螢光棒顏色</strong><small>單色、分區、星空和人浪使用</small></span><input id="stick-color" type="color" value="#7fe6ff"></label>
+              <label class="binding-row setting-row"><span class="binding-info"><strong>顯示觀眾</strong><small>關閉只留螢光棒，較省效能</small></span><input id="show-crowd" type="checkbox" checked></label>
               <label class="binding-row setting-row"><span class="binding-info"><strong>場館主題</strong><small>大螢幕、記分板和看台燈帶的文字</small></span><select id="venue-theme" class="setting-select"><option value="mayday">五月天</option><option value="venue">台北大巨蛋（中性）</option><option value="custom">自訂文字</option></select></label>
               <div class="theme-custom" id="theme-custom" hidden>
                 <label><span>主標題</span><input id="theme-title" type="text" maxlength="24" placeholder="例如：生日派對" autocomplete="off"></label>
@@ -181,7 +179,7 @@
             <button id="video-choose" class="media-pick" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><strong>加入影片</strong><small>可一次選多部，依序投上大螢幕</small></button>
             <input id="video-file" class="visually-hidden" type="file" accept="video/*" multiple aria-label="選擇本地影片檔案">
             <div class="track-list" id="video-list" aria-label="影片"><p class="empty-list">尚未加入影片</p></div>
-            <button class="cinema-button media-cinema" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>坐到最佳位置，主螢幕佔滿畫面</small></span><kbd class="kbm-only">T</kbd></button>
+            <button class="cinema-button media-cinema" type="button" data-cinema><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg><span><strong>觀影模式</strong><small>坐到搖滾區 · 中，主螢幕佔滿畫面</small></span><kbd class="kbm-only">T</kbd></button>
             <details class="media-more"><summary><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>螢幕與字幕<small>播放到哪些螢幕、音量、字幕</small></summary>
             <label class="screen-target-label" for="video-target">播放到</label>
             <select id="video-target" class="screen-target"><option value="all">主螢幕和側螢幕</option><option value="main">僅主螢幕</option><option value="side">僅側螢幕</option></select>

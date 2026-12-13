@@ -135,8 +135,8 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       event.preventDefault();
       event.stopImmediatePropagation();
       exitCinema();
-    } else if (event.code === "KeyH" || event.key === "?" || event.key === "F1") {
-      exitCinema(); // the guide opens as usual
+    } else if (event.code === "KeyH" || event.key === "?" || event.key === "F1" || /^Digit[1-5]$|^Key[QE]$/.test(event.code)) {
+      exitCinema(); // the guide opens, or the station changes, as usual (cinema's narrow zoom only suits its own seat)
     }
   }, true);
 
@@ -973,6 +973,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     crowd.lightSticks.setColor(stickColor.value);
     $("#stick-color-row").hidden = !["solid", "sections", "sparkle", "wave"].includes(stickMode.value);
   };
+  $("#show-crowd").addEventListener("change", event => crowd.setPeopleVisible(event.target.checked));
   stickMode.addEventListener("change", syncSticks);
   stickColor.addEventListener("input", syncSticks);
   syncSticks();

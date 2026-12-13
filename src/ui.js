@@ -28,7 +28,7 @@ export function setupUI(walker, audio) {
     const a = degrees * Math.PI / 180;
     return `${(280 + r * Math.cos(a)).toFixed(1)} ${(30 + r * Math.sin(a)).toFixed(1)}`;
   };
-  let seats = '<rect class="seat-stage" x="220" y="6" width="120" height="30" rx="6"></rect><text class="seat-stage-label" x="280" y="21">主舞台</text>';
+  let seats = '<g class="seat seat-stage" role="button" tabindex="0" data-station="stage" aria-label="舞台上"><rect x="220" y="6" width="120" height="30" rx="6"></rect><text class="seat-stage-label" x="280" y="21">主舞台</text></g>';
   for (const [group, r0, r1, keys] of RINGS) {
     const step = 116 / keys.length;
     keys.forEach((key, i) => {
@@ -40,8 +40,10 @@ export function setupUI(walker, audio) {
       seats += `<g class="seat" role="button" tabindex="0" data-station="${station.id}" aria-label="${station.label}"><path d="M${point(r1, start)} A${r1} ${r1} 0 0 1 ${point(r1, end)} L${point(r0, end)} A${r0} ${r0} 0 0 0 ${point(r0, start)}Z"></path><text x="${x}" y="${y}">${i === keys.length >> 1 ? `${tier} ${zone}` : zone}</text></g>`;
     });
   }
+  // Cinema is a destination like the others (it sits you at 搖滾區 · 中), so it lives in the map, not beside it.
+  seats += '<g class="seat seat-cinema" role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="12" y="312" width="128" height="38" rx="6"></rect><text x="76" y="331">觀影模式</text></g>';
   $("#seat-map").innerHTML = seats;
-  const SEAT_NOTES = { stage: "可在舞台、延伸台和 B 舞台走動", 'rock-c': "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
+  const SEAT_NOTES = { cinema: "坐到搖滾區 · 中，主螢幕佔滿畫面，介面全部隱藏", stage: "可在舞台、延伸台和 B 舞台走動", 'rock-c': "混音台後方，正對主螢幕", rock: "離舞台最近，站在人群裡", lower: "正對舞台，視野完整", middle: "高一點，整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
   const showSeatCard = (station, preview) => {
     $("#seat-card-label").textContent = preview ? "點一下前往" : "你現在的位置";
     $("#seat-name").textContent = station.label;
@@ -69,12 +71,13 @@ export function setupUI(walker, audio) {
       event.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       return;
     }
-    const index = stationButtons.indexOf(document.activeElement);
+    const items = [...document.querySelectorAll("#seat-map .seat")];
+    const index = items.indexOf(document.activeElement);
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (index < 0 || !step) return;
     event.preventDefault();
     event.stopPropagation(); // the arrows would also turn the view
-    stationButtons[(index + step + stationButtons.length) % stationButtons.length].focus();
+    items[(index + step + items.length) % items.length].focus();
   });
   hudToggle.addEventListener("click", () => setHudOpen(!hud.classList.contains("open")));
   $("#hud-close").addEventListener("click", () => setHudOpen(false));
@@ -120,6 +123,12 @@ export function setupUI(walker, audio) {
       if (button.dataset.station === "stage" && document.body.dataset.input === "touch") showNotice("左側按住拖動可在舞台上走動");
     });
   }
+  const cinemaSeat = $("#seat-cinema");
+  const previewCinema = () => showSeatCard({ id: "cinema", label: "觀影模式" }, true);
+  cinemaSeat.addEventListener("pointerenter", previewCinema);
+  cinemaSeat.addEventListener("focus", previewCinema);
+  for (const type of ["pointerleave", "blur"]) cinemaSeat.addEventListener(type, () => showSeatCard(walker.station, false));
+  cinemaSeat.addEventListener("click", () => { setHudOpen(false); document.querySelector("[data-cinema]").click(); });
   // Number keys 1-5 jump to five chosen stations; the picks live in 設定 (this tab only).
   const stationHotkeys = ["stage", "rock-c", "lower-c", "middle-c", "upper-c"];
   stationHotkeys.forEach((id, index) => {
