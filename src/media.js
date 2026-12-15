@@ -700,6 +700,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     stage.setScreenLayout(event.target.value);
     setVideoTarget();
   });
+  $("#show-towers").addEventListener("change", event => {
+    stage.setTowers(event.target.checked);
+    setVideoTarget();
+  });
   $("#video-play").addEventListener("click", async () => {
     if (!videoUrl) return;
     if (!videoElement.paused) { videoElement.pause(); return; }
