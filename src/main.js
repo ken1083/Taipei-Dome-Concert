@@ -40,6 +40,7 @@ scene.fog = new THREE.FogExp2("#15112a", .0024);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, .1, 600);
 // Keep at least ~75 degrees across in portrait (a fixed 68-degree vertical FOV leaves a narrow slit), capped at 100.
 let cinema = false;
+let zoom = 1; // walker.onZoom keeps it (the viewer is built below)
 function fitFov() {
   camera.aspect = window.innerWidth / window.innerHeight;
   if (cinema) {
@@ -52,7 +53,8 @@ function fitFov() {
   }
   const minHorizontal = 75 * Math.PI / 180;
   const vertical = 2 * Math.atan(Math.tan(minHorizontal / 2) / camera.aspect) * 180 / Math.PI;
-  camera.fov = Math.min(100, Math.max(68, vertical));
+  const base = Math.min(100, Math.max(68, vertical)) * Math.PI / 180;
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(base / 2) / zoom));
   camera.updateProjectionMatrix();
 }
 fitFov();
@@ -91,6 +93,7 @@ const { beams } = stage;
 const crowd = buildCrowd(scene, seating.audience);
 
 const walker = new Viewer(camera, canvas);
+walker.onZoom = value => { zoom = value; fitFov(); };
 const audio = new ArenaAudio();
 setupMediaUI(walker, audio, stage, crowd, on => {
   cinema = on;

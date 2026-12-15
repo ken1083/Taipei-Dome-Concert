@@ -13,7 +13,8 @@ const GRAVITY = 9.8;
 const FLY = 3.5;             // m/s up or down on the stage
 const MAX_LIFT = 18;         // m above the deck: keeps the eye under the 25 m lighting rig
 const STICK_RADIUS = 56;     // px the touch knob can travel
-const PAD = { start: 0, previous: 4, next: 5, down: 6, up: 7 };
+const PAD = { start: 0, previous: 4, next: 5, down: 6, up: 7, zoom: 11 };
+const MAX_ZOOM = 4;          // binocular-style zoom; 4x from the upper tier brings the main screen to about lower-tier size
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "KeyR", "KeyC"]);
 const LOOK_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
@@ -44,6 +45,8 @@ export class Viewer {
     this.onGamepadChange = () => {};
     this.onGamepadStart = () => {};
     this.onCycle = () => {};
+    this.zoom = 1;
+    this.onZoom = () => {};
     this.goTo("stage");
 
     const stickElement = document.querySelector("#touch-stick");
@@ -83,8 +86,33 @@ export class Viewer {
     // the cursor cannot drift onto panels while looking. Esc (browser) releases it.
     const locked = () => document.pointerLockElement === canvas;
     document.addEventListener("mousemove", event => { if (locked() && !blocked()) this.look(event.movementX, event.movementY); });
+    // Zoom: mouse wheel (trackpad pinch arrives as a wheel too), two looking fingers, or the right stick click.
+    canvas.addEventListener("wheel", event => {
+      if (blocked()) return;
+      event.preventDefault();
+      this.setZoom(this.zoom * Math.exp(-event.deltaY * .0015));
+    }, { passive: false });
+    const fingers = new Map(); // looking touches (not the stick thumb): two of them pinch
+    const spread = () => { const [a, b] = fingers.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
+    let pinchFrom = 0;
     canvas.addEventListener("pointerdown", event => {
-      if (blocked() || locked()) return;
+      if (blocked() || event.pointerType !== "touch" || (!this.stick && inStickZone(event.clientX))) return;
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (fingers.size === 2) { this.drag = null; pinchFrom = spread(); }
+    });
+    canvas.addEventListener("pointermove", event => {
+      const finger = fingers.get(event.pointerId);
+      if (!finger) return;
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (fingers.size !== 2) return;
+      const now = spread();
+      if (pinchFrom > 0) this.setZoom(this.zoom * now / pinchFrom);
+      pinchFrom = now;
+    });
+    for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, event => fingers.delete(event.pointerId));
+    canvas.addEventListener("pointerdown", event => {
+      if (blocked() || locked() || fingers.size > 1) return;
       if (event.pointerType === "touch" && !this.stick && stickElement && inStickZone(event.clientX)) {
         this.stick = { id: event.pointerId, x: event.clientX, y: event.clientY, forward: 0, side: 0 };
         stickElement.style.left = `${event.clientX}px`;
@@ -100,7 +128,7 @@ export class Viewer {
     });
     canvas.addEventListener("pointermove", event => {
       if (this.stick?.id === event.pointerId) setKnob(event.clientX - this.stick.x, event.clientY - this.stick.y);
-      else if (this.drag?.id === event.pointerId && !locked()) {
+      else if (this.drag?.id === event.pointerId && !locked() && fingers.size < 2) {
         this.look(event.clientX - this.drag.x, event.clientY - this.drag.y);
         this.drag.x = event.clientX;
         this.drag.y = event.clientY;
@@ -135,13 +163,14 @@ export class Viewer {
     this.pitch = station.pitch;
     this.hop = this.hopSpeed = this.lift = 0;
     this.keys.clear();
+    this.setZoom(1); // a new seat starts at the normal view
     this.apply();
     return station.label;
   }
 
   look(dx, dy) {
     if (this.inputPaused) return;
-    const k = LOOK * this.settings.lookSensitivity;
+    const k = LOOK * this.settings.lookSensitivity / this.zoom; // zoomed in, the same drag turns less
     this.yaw -= dx * k;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k * (this.settings.invertY ? -1 : 1), -1.2, 1.3);
     this.apply();
@@ -160,6 +189,13 @@ export class Viewer {
   jump() {
     if (!this.active || this.inputPaused || this.hop > 0) return;
     this.hopSpeed = JUMP_SPEED;
+  }
+
+  setZoom(value) {
+    const zoom = THREE.MathUtils.clamp(value, 1, MAX_ZOOM);
+    if (zoom === this.zoom) return;
+    this.zoom = zoom;
+    this.onZoom(zoom);
   }
 
   setSettings(changes) { this.settings = { ...this.settings, ...changes }; }
@@ -226,6 +262,7 @@ export class Viewer {
       if (pressed(PAD.start) && !startPressed) this.jump();
       if (pressed(PAD.previous)) this.onCycle(-1);
       if (pressed(PAD.next)) this.onCycle(1);
+      if (pressed(PAD.zoom)) this.setZoom(this.zoom > 1 ? 1 : 3);
     }
     this.padPrevious = pad.buttons.map((_, index) => buttonDown(pad, index));
     if (this.padPrevious.some(Boolean) || axes.some(Boolean)) this.onGamepadInput?.();
