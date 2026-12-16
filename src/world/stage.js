@@ -460,6 +460,32 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   scene.add(stage);
 
   const activeVideoMaterials = [];
+  // Screen glow: a playing video washes the whole house in its own average colour, as LED walls do at a real show
+  // (a dark scene leaves the house dark). Sampled ~8 times a second from an 8 x 4 copy of the frame.
+  const GLOW = 4; // concert video averages dark (~20% grey), so its linear colour is small
+  const glow = new THREE.HemisphereLight("#000000", "#000000", GLOW);
+  scene.add(glow);
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = 8;
+  glowCanvas.height = 4;
+  const glowContext = glowCanvas.getContext("2d", { willReadFrequently: true });
+  const glowTarget = new THREE.Color();
+  let glowVideo = null;
+  let glowSampled = -1;
+  const updateGlow = (time, delta) => {
+    if (!glowVideo || glowVideo.paused) glowTarget.setRGB(0, 0, 0);
+    else if (time - glowSampled > .12 && glowVideo.readyState >= glowVideo.HAVE_CURRENT_DATA) {
+      glowSampled = time;
+      glowContext.drawImage(glowVideo, 0, 0, 8, 4);
+      const data = glowContext.getImageData(0, 0, 8, 4).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+      const n = data.length / 4 * 255;
+      glowTarget.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace);
+    }
+    glow.color.lerp(glowTarget, Math.min(1, delta * 4)); // ~1/4 s: follows cuts without flicker
+    glow.groundColor.copy(glow.color).multiplyScalar(.35);
+  };
   // Music-only playback: the centre panel shows the track title over a live spectrum (redrawn ~20 times a second).
   const centre = videoScreens.find(({ group }) => group === "main");
   const nowCanvas = document.createElement("canvas");
@@ -537,6 +563,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       texture.dispose();
     }
     activeVideoMaterials.length = 0;
+    glowVideo = null;
     refreshCentre();
   };
   const setVideo = (video, target = "all") => {
@@ -587,6 +614,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       mesh.material = material;
       activeVideoMaterials.push({ screenMesh: mesh, originalMaterial, material, texture });
     }
+    glowVideo = video;
     refreshCentre();
     return targets.length > 0;
   };
@@ -637,6 +665,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     }
     pulse = Math.max(0, pulse - delta * 2.7);
     strobe = Math.max(0, strobe - delta * 9);
+    updateGlow(time, delta);
     const kick = pulse * r * show;
     const flashWhite = strobe * r * show;
     // Accumulated phase so the sway speed can follow the mood without jumping.

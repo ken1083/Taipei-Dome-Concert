@@ -118,7 +118,8 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     setCinemaView(false);
     walker.inputPaused = false;
   };
-  for (const button of document.querySelectorAll("[data-cinema]")) button.addEventListener("click", enterCinema);
+  // Any [data-cinema] control, including the seat picker's (ui.js builds those after this runs).
+  document.addEventListener("click", event => { if (event.target.closest?.("[data-cinema]")) enterCinema(); });
   exitButton.addEventListener("click", exitCinema);
   window.addEventListener("pointermove", () => { if (cinema) flashExit(); });
   window.addEventListener("pointerdown", () => { if (cinema) flashExit(); });
@@ -173,11 +174,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       setPanelOpen(false);
       return;
     }
-    // H swaps this panel for the guide (the guide's own M swaps back).
-    if (event.code === "KeyH" && !event.target.matches?.("input[type=text], input[type=search], textarea") && !event.repeat) {
+    // H swaps this panel for the guide, O for the settings (the guide's own M swaps back).
+    if ((event.code === "KeyH" || event.code === "KeyO") && !event.target.matches?.("input[type=text], input[type=search], textarea") && !event.repeat) {
       event.preventDefault();
       setPanelOpen(false);
-      $("#guide-open").click();
+      $(event.code === "KeyH" ? "#guide-open" : "#help-toggle").click();
       return;
     }
     if (event.key === "Tab") {
@@ -700,6 +701,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     stage.setScreenLayout(event.target.value);
     setVideoTarget();
   });
+  stage.setScreenLayout($("#screen-layout").value);
   $("#show-towers").addEventListener("change", event => {
     stage.setTowers(event.target.checked);
     setVideoTarget();

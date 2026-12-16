@@ -43,13 +43,13 @@ export function setupUI(walker, audio) {
     });
   }
   // Cinema is a destination like the others: it seats you at 搖滾區 · 中, so it sits just in front of that block.
-  seats += '<line class="seat-cinema-link" x1="280" y1="62" x2="280" y2="92"></line><g class="seat seat-cinema js-cinema" role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="238" y="40" width="84" height="22" rx="11"></rect><text x="280" y="51.5">觀影模式</text></g>';
+  seats += '<line class="seat-cinema-link" x1="280" y1="62" x2="280" y2="92"></line><g class="seat seat-cinema js-cinema" data-cinema role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="238" y="40" width="84" height="22" rx="11"></rect><text x="280" y="51.5">觀影模式</text></g>';
   seats += '<g class="seat-badges kbm-only" id="seat-badges" aria-hidden="true"></g>';
   $("#seat-map").innerHTML = seats;
   // Phones (portrait): the map is too small to tap, so it only shows where you are; these rows do the picking.
   const ROW_NOTES = { rock: "站在人群裡，離舞台最近", lower: "正對舞台，視野完整", middle: "整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
   $(".seat-side").insertAdjacentHTML("beforeend", '<div class="seat-list">' +
-    '<div class="seat-list-top"><button type="button" class="seat-pick" data-station="stage">主舞台</button><button type="button" class="seat-pick seat-pick-cinema js-cinema">觀影模式</button></div>' +
+    '<div class="seat-list-top"><button type="button" class="seat-pick" data-station="stage">主舞台</button><button type="button" class="seat-pick seat-pick-cinema js-cinema" data-cinema>觀影模式</button></div>' +
     '<p class="seat-list-note">觀影模式：坐到搖滾區 · 中，主螢幕佔滿畫面；左、右是斜看舞台</p>' +
     RINGS.map(([group]) => {
       const tier = walker.stations.find(item => item.id === `${group}-c`).label.split(" · ")[0];
@@ -143,7 +143,7 @@ export function setupUI(walker, audio) {
     cinemaSeat.addEventListener("pointerenter", previewCinema);
     cinemaSeat.addEventListener("focus", previewCinema);
     for (const type of ["pointerleave", "blur"]) cinemaSeat.addEventListener(type, () => showSeatCard(walker.station, false));
-    cinemaSeat.addEventListener("click", () => { setHudOpen(false); document.querySelector("[data-cinema]").click(); });
+    cinemaSeat.addEventListener("click", () => setHudOpen(false)); // media.js enters cinema ([data-cinema])
   }
   // Number keys 1-5 jump to five chosen stations; the picks live beside the seat map (this tab only), badged on it.
   const stationHotkeys = ["stage", "rock-c", "lower-c", "middle-c", "upper-c"];
@@ -201,7 +201,7 @@ export function setupUI(walker, audio) {
     helpLayer.classList.toggle("open", open);
     helpLayer.setAttribute("aria-hidden", String(!open));
     helpToggle.setAttribute("aria-expanded", String(open));
-    helpToggle.setAttribute("aria-label", open ? "關閉設定" : "打開設定");
+    helpToggle.setAttribute("aria-label", open ? "關閉設定" : "打開設定（O）");
     document.body.classList.toggle("help-open", open);
     walker.inputPaused = open;
     if (open) {
@@ -269,11 +269,17 @@ export function setupUI(walker, audio) {
     const isEditing = event.target instanceof HTMLElement && event.target.matches("input, textarea, select, [contenteditable='true']");
     if (helpLayer.classList.contains("open")) {
       event.stopPropagation();
-      // M swaps the guide for the media panel (the panel's own H swaps back).
+      // M swaps the guide for the media panel (the panel's own H swaps back); O and H switch between settings and keys.
       if (event.code === "KeyM" && !isEditing && !event.repeat) {
         event.preventDefault();
         setHelpOpen(false);
         $("#media-toggle").click();
+        return;
+      }
+      if ((event.code === "KeyO" || event.code === "KeyH") && !isEditing && !event.repeat) {
+        event.preventDefault();
+        if (event.code === "KeyO") selectHelpTab("settings");
+        else showInputTab();
         return;
       }
       if (event.key === "Escape") {
@@ -313,6 +319,14 @@ export function setupUI(walker, audio) {
     if (event.code === "KeyN") { soundButton.click(); return; }
     if (event.code === "KeyL" && walker.active && !document.body.classList.contains("cinema")) { setHudOpen(!hud.classList.contains("open")); return; }
     if (event.code === "KeyU" && walker.active) { setUiMode(document.body.classList.contains("ui-hidden") ? "show" : "hide"); return; }
+    if (event.code === "KeyO") { selectHelpTab("settings"); setHelpOpen(true); return; }
+    if (event.code === "KeyB" && walker.active && !document.body.classList.contains("cinema")) {
+      const layout = $("#screen-layout");
+      layout.selectedIndex = (layout.selectedIndex + 1) % layout.options.length;
+      layout.dispatchEvent(new Event("change"));
+      showNotice(`螢幕配置：${layout.selectedOptions[0].text}`);
+      return;
+    }
     const hotkey = /^Digit([1-5])$/.exec(event.code);
     if (hotkey && walker.active) {
       goTo(stationHotkeys[hotkey[1] - 1]);

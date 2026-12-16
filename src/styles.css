@@ -224,17 +224,9 @@ body.media-open .controls-hint, body.help-open .controls-hint, body:has(.hud.ope
 .seat-card strong { font-size: var(--fs-2xl); font-weight: 700; }
 .seat-card small { color: var(--ink-2); font-size: var(--fs-md); line-height: 1.6; }
 .seat-tip { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--ink-3); font-size: var(--fs-sm); }
-.cinema-button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); color: var(--ink); text-align: left; font-size: var(--fs-sm); transition: border-color var(--t-fast), background var(--t-fast); }
-.cinema-button:hover { border-color: var(--accent-line); background: var(--fill-2); }
-.cinema-button > .icon { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; padding: 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
-.cinema-button > span { flex: 1; }
-.cinema-button strong, .cinema-button small { display: block; }
-.cinema-button strong { font-size: var(--fs-md); font-weight: 600; }
-.cinema-button small { color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; }
 body:not(.on-stage) .on-stage-only { display: none !important; }
 .ios-tip { max-width: 30em; margin: 12px 0 0; padding: 8px 12px; border-left: 2px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: rgba(6,8,12,.55); color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.6; }
 .ios-tip[hidden] { display: none; }
-.cinema-button kbd { margin-left: auto; }
 .hud-drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
 .control-note, .text-button { min-height: var(--tap); display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); font-size: var(--fs-sm); transition: color var(--t-fast), background var(--t-fast); }
 .control-note .icon { color: var(--accent); }
@@ -379,6 +371,9 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .key-stack .key-wide { min-width: 64px; }
 .key-stack .key-or { padding: 0 2px; color: var(--ink-4); font-size: var(--fs-2xs); }
 .key-stack .key-label { white-space: nowrap; padding: 4px 10px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--ink-2); font-size: var(--fs-xs); }
+/* Key guides: keys in a fixed left column so every action lines up; text to the right. */
+.guide-content:not(#guide-settings) .binding-row { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); }
+.guide-content:not(#guide-settings) .key-stack { order: -1; justify-content: flex-start; }
 .setting-row { cursor: pointer; }
 .setting-row input[type="range"] { width: 46%; }
 .setting-select { max-width: 52%; }
@@ -465,7 +460,6 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .screen-target-label { display: block; margin: 16px 0 6px; color: var(--ink-2); font: 600 var(--fs-2xs) var(--font-mono); letter-spacing: .16em; }
 .screen-target { width: 100%; min-height: var(--tap); }
 .video-player .transport-row { margin-top: 8px; }
-.media-cinema { margin-top: 10px; }
 .video-volumes { margin-top: 10px; }
 .caption-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--ink-3); font-size: var(--fs-xs); }
 .caption-pick { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill); color: var(--ink-2); cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast); }
@@ -612,6 +606,7 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .help-panel, .media-panel { padding-right: calc(var(--safe-r) + 14px); padding-left: calc(var(--safe-l) + 14px); }
   .binding-row { padding-right: 10px; padding-left: 10px; }
   .binding-info { min-width: 84px; }
+  .guide-content:not(#guide-settings) .binding-row { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 10px; }
   .key-stack { gap: 3px; }
   .key-stack kbd { min-width: 22px; padding: 0 4px; }
   .key-stack .key-wide { min-width: 54px; }
