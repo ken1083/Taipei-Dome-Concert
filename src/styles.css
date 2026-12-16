@@ -43,11 +43,14 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
+body[data-input="pad"] :focus:not(.help-panel, .media-panel, canvas) { outline: 2px solid var(--accent-hi); outline-offset: 2px; } /* gamepad focus is programmatic, which :focus-visible may skip */
+body[data-input="pad"] .seat:focus { outline: none; }
+body[data-input="pad"] .seat:focus rect, body[data-input="pad"] .seat:focus path { fill: rgba(224,184,102,.28); stroke: var(--accent); stroke-width: 2; }
 .icon { width: 1.25em; height: 1.25em; flex: 0 0 auto; display: inline-block; vertical-align: -.25em; }
 .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
 
 /* Input-aware prompts: body[data-input] is kbm, pad or touch (set by ui.js from the last device used). */
-body:not([data-input="kbm"]) .kbm-only, body:not([data-input="pad"]) .pad-only { display: none !important; }
+body:not([data-input="kbm"]) .kbm-only, body:not([data-input="pad"]) .pad-only, body[data-input="touch"] .no-touch { display: none !important; }
 
 /* Key caps and pad buttons */
 kbd { min-width: 20px; height: 20px; padding: 0 5px; display: inline-grid; place-items: center; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); color: var(--ink); font: 600 var(--fs-2xs)/1 var(--font-mono); }
@@ -200,8 +203,8 @@ body:not(.playing) .vignette { background: linear-gradient(90deg, rgba(6,7,11,.9
 .seat-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .seat-map .seat-cinema text { fill: var(--accent-hi); font-size: 10px; }
 .seat-cinema-link { stroke: var(--accent-line); stroke-dasharray: 3 3; }
-.seat-badges circle { fill: var(--bg); stroke: var(--accent); }
-.seat-map .seat-badges text { fill: var(--accent-hi); font: 700 10px var(--font-mono); }
+.seat-badges circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; filter: drop-shadow(0 0 4px rgba(224,184,102,.6)); }
+.seat-map .seat-badges text { fill: var(--accent-ink); font: 800 11px var(--font-mono); }
 .seat-side-title { color: var(--ink); font-size: var(--fs-md); font-weight: 600; }
 .seat-hotkeys { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--fill-1); }
 .seat-hotkeys .setting-select { max-width: none; }
@@ -422,6 +425,11 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
 .track-number { flex: 0 0 auto; color: var(--ink-4); font: 600 var(--fs-2xs) var(--font-mono); }
 .track-row.active .track-number { color: var(--accent); }
 .track-title { overflow: hidden; color: inherit; font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.media-mini { position: sticky; top: -26px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--accent-line); border-radius: var(--r); background: var(--bg); box-shadow: 0 8px 18px rgba(0,0,0,.4); }
+.media-mini[hidden] { display: none; }
+.media-mini-text { flex: 1; min-width: 0; display: grid; }
+.media-mini-text strong { overflow: hidden; color: var(--ink); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.media-mini-text small { overflow: hidden; color: var(--ink-3); font-size: var(--fs-2xs); text-overflow: ellipsis; white-space: nowrap; }
 .media-player { margin-top: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.2)); }
 .now-playing { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .playing-mark { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: var(--r); background: var(--accent-soft); color: var(--accent); }

@@ -922,6 +922,9 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     seek.disabled = !valid;
     paintRange(seek);
   };
+  let miniKind = null;
+  const playerSeen = { audio: false, video: false };
+  const updateMini = () => { $("#media-mini").hidden = !miniKind || playerSeen[miniKind]; };
   const showNow = () => {
     const video = showingVideo();
     const title = video ? $("#video-name").textContent : activeTrack >= 0 ? tracks[activeTrack].name : "";
@@ -943,6 +946,12 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     const musicOnly = !audioElement.paused && videoElement.paused && activeTrack >= 0;
     stage.showNowPlaying($("#screen-now-playing").checked && musicOnly ? tracks[activeTrack].name : null);
     nowPlay.setAttribute("aria-label", playing() ? "暫停（P）" : "播放（P）");
+    $("#mini-title").textContent = nowTitle.textContent;
+    $("#mini-sub").textContent = $("#now-sub").textContent;
+    $("#mini-play").innerHTML = icon(playing() ? "pause" : "play");
+    $("#mini-play").setAttribute("aria-label", playing() ? "暫停" : "播放");
+    miniKind = title ? (video ? "video" : "audio") : null;
+    updateMini();
     updateNowProgress();
     if ("mediaSession" in navigator) {
       navigator.mediaSession.playbackState = playing() ? "playing" : title ? "paused" : "none";
@@ -950,6 +959,14 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     }
   };
   nowPlay.addEventListener("click", togglePlay);
+  // Playlist mini bar: shown only while the full player for what is playing is out of view (scrolled away or on the other tab).
+  const playerWatch = new IntersectionObserver(entries => {
+    for (const entry of entries) playerSeen[entry.target.closest("[data-media-content]").dataset.mediaContent] = entry.intersectionRatio > .5;
+    updateMini();
+  }, { root: panel, threshold: [0, .5, 1] });
+  for (const player of panel.querySelectorAll(".media-player")) playerWatch.observe(player);
+  $("#mini-play").addEventListener("click", togglePlay);
+  $("#mini-next").addEventListener("click", () => nextTrack(1));
   $("#now-prev").addEventListener("click", () => nextTrack(-1));
   $("#now-next").addEventListener("click", () => nextTrack(1));
   $("#now-shuffle").addEventListener("click", () => $("#audio-shuffle").click());

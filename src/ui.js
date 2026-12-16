@@ -44,7 +44,7 @@ export function setupUI(walker, audio) {
   }
   // Cinema is a destination like the others: it seats you at 搖滾區 · 中, so it sits just in front of that block.
   seats += '<line class="seat-cinema-link" x1="280" y1="62" x2="280" y2="92"></line><g class="seat seat-cinema js-cinema" data-cinema role="button" tabindex="0" id="seat-cinema" aria-label="觀影模式（T）"><rect x="238" y="40" width="84" height="22" rx="11"></rect><text x="280" y="51.5">觀影模式</text></g>';
-  seats += '<g class="seat-badges kbm-only" id="seat-badges" aria-hidden="true"></g>';
+  seats += '<g class="seat-badges no-touch" id="seat-badges" aria-hidden="true"></g>';
   $("#seat-map").innerHTML = seats;
   // Phones (portrait): the map is too small to tap, so it only shows where you are; these rows do the picking.
   const ROW_NOTES = { rock: "站在人群裡，離舞台最近", lower: "正對舞台，視野完整", middle: "整片螢光棒都在眼前", upper: "最高處，俯瞰全場" };
@@ -147,10 +147,13 @@ export function setupUI(walker, audio) {
   }
   // Number keys 1-5 jump to five chosen stations; the picks live beside the seat map (this tab only), badged on it.
   const stationHotkeys = ["stage", "rock-c", "lower-c", "middle-c", "upper-c"];
+  const PAD_ARROWS = ["↑", "→", "↓", "←"]; // D-pad up / right / down / left = hotkeys 1-4
   const drawBadges = () => {
     $("#seat-badges").innerHTML = stationHotkeys.map((id, index) => {
       const [x, y] = badgeAt[id];
-      return `<circle cx="${x}" cy="${y}" r="8"></circle><text x="${x}" y="${y}">${index + 1}</text>`;
+      // Keyboard shows the number; the gamepad's D-pad reaches the first four (↑ → ↓ ←), so the fifth has no badge there.
+      const arrow = PAD_ARROWS[index];
+      return `<g class="${arrow ? "" : "kbm-only"}"><circle cx="${x}" cy="${y}" r="9"></circle><text class="kbm-only" x="${x}" y="${y}">${index + 1}</text>${arrow ? `<text class="pad-only" x="${x}" y="${y}">${arrow}</text>` : ""}</g>`;
     }).join("");
   };
   stationHotkeys.forEach((id, index) => {
@@ -160,7 +163,9 @@ export function setupUI(walker, audio) {
     for (const station of walker.stations) select.add(new Option(station.label, station.id, false, station.id === id));
     select.addEventListener("change", () => { stationHotkeys[index] = select.value; drawBadges(); });
     const label = document.createElement("label");
-    label.append(Object.assign(document.createElement("kbd"), { textContent: index + 1 }), select);
+    const key = document.createElement("kbd");
+    key.innerHTML = `<span class="kbm-only">${index + 1}</span>${PAD_ARROWS[index] ? `<span class="pad-only">${PAD_ARROWS[index]}</span>` : ""}`;
+    label.append(key, select);
     $("#station-hotkeys").append(label);
   });
   drawBadges();
@@ -215,7 +220,7 @@ export function setupUI(walker, audio) {
   // Prompts follow the last input device, as console/PC games do: keyboard+mouse, gamepad or touch.
   const setInput = mode => { if (document.body.dataset.input !== mode) document.body.dataset.input = mode; };
   setInput(matchMedia("(pointer:coarse)").matches ? "touch" : "kbm");
-  window.addEventListener("keydown", () => setInput("kbm"), true);
+  window.addEventListener("keydown", event => { if (event.isTrusted) setInput("kbm"); }, true); // the gamepad sends synthetic keys
   window.addEventListener("pointerdown", event => setInput(event.pointerType === "touch" || event.pointerType === "pen" ? "touch" : "kbm"), true);
   window.addEventListener("mousemove", event => { if (Math.abs(event.movementX) + Math.abs(event.movementY) > 6) setInput("kbm"); }, true);
   walker.onGamepadInput = () => setInput("pad");
@@ -342,6 +347,7 @@ export function setupUI(walker, audio) {
 
   // The main action on the title screen: go in and open the playlist so the files land in the venue straight away.
   $("#intro-media").addEventListener("click", () => { $("#enter").click(); $("#media-toggle").click(); $("#media-files").click(); });
+  let introduced = false;
   $("#enter").addEventListener("click", () => {
     intro.classList.add("hidden");
     hud.classList.add("visible");
@@ -350,6 +356,8 @@ export function setupUI(walker, audio) {
     document.body.classList.toggle("on-stage", walker.station.id === "stage");
     setHudOpen(false);
     walker.activate();
+    if (introduced) return; // the first entry of this page load introduces the controls; later ones go straight in
+    introduced = true;
     if (document.body.dataset.input === "touch") {
       showNotice("拖曳畫面環視 · 左上換位置");
     } else {
@@ -375,9 +383,73 @@ export function setupUI(walker, audio) {
     padStatus.textContent = gamepad ? "手柄已連接 · 操作已就緒" : "尚未偵測到手柄";
     padStatus.parentElement.classList.toggle("connected", Boolean(gamepad));
   };
+  // Gamepad (standard mapping). In the venue: D-pad = hotkeys 1-4, X play/pause, Y cinema, View seat picker,
+  // Menu playlist, L3 screen layout, B leaves cinema. In a menu: D-pad moves focus (left / right adjust sliders,
+  // lists and tabs), A picks, B / Menu close, LB / RB swap between playlist, settings and guide.
+  // Most of it sends the keyboard's key, so the keyboard paths stay the single source of each action.
+  // shortcut: one step per press (no auto-repeat while held); add repeat if long lists get tedious.
+  const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, view: 8, menu: 9, l3: 10, up: 12, down: 13, left: 14, right: 15 };
+  const sendKey = (code, key, target = document.body) => target.dispatchEvent(new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true }));
+  const openMenu = () => document.body.classList.contains("media-open") ? $("#media-panel") : helpLayer.classList.contains("open") ? helpPanel : hud.classList.contains("open") ? hud : null;
+  const focusables = menu => [...menu.querySelectorAll("button:not([disabled]), input:not([disabled]):not([type=file]), select:not([disabled]), summary, a[href], [tabindex]:not([tabindex='-1'])")]
+    .filter(element => element.getClientRects().length && !element.closest("[hidden]"));
+  const moveFocus = (menu, step) => {
+    const items = focusables(menu);
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement);
+    const next = items[index < 0 ? 0 : (index + step + items.length) % items.length];
+    next.focus();
+    next.scrollIntoView({ block: "nearest" });
+  };
+  const adjust = (menu, step) => {
+    const element = document.activeElement;
+    if (!menu.contains(element)) { moveFocus(menu, step); return; }
+    if (element.matches("input[type=range]")) {
+      if (step > 0) element.stepUp(); else element.stepDown();
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (element.matches("select")) {
+      const index = Math.min(element.options.length - 1, Math.max(0, element.selectedIndex + step));
+      if (index !== element.selectedIndex) { element.selectedIndex = index; element.dispatchEvent(new Event("change", { bubbles: true })); }
+    } else if (element.matches("[role='tab']")) {
+      sendKey(step > 0 ? "ArrowRight" : "ArrowLeft", step > 0 ? "ArrowRight" : "ArrowLeft", element);
+    } else moveFocus(menu, step);
+  };
+  const PANELS = [["KeyM", "m"], ["KeyO", "o"], ["KeyH", "h"]]; // playlist, settings, guide
+  walker.onPadButton = index => {
+    const menu = openMenu();
+    if (menu) {
+      if (index === BTN.up || index === BTN.down) moveFocus(menu, index === BTN.down ? 1 : -1);
+      else if (index === BTN.left || index === BTN.right) adjust(menu, index === BTN.right ? 1 : -1);
+      else if (index === BTN.a) {
+        const element = document.activeElement;
+        if (!menu.contains(element) || element === menu) moveFocus(menu, 1);
+        else element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); // SVG seats have no .click()
+      } else if (index === BTN.b || index === BTN.menu) sendKey("Escape", "Escape");
+      else if ((index === BTN.lb || index === BTN.rb) && menu !== hud) {
+        const current = menu.id === "media-panel" ? 0 : document.querySelector("#tab-settings").getAttribute("aria-selected") === "true" ? 1 : 2;
+        const [code, key] = PANELS[(current + (index === BTN.rb ? 1 : 2)) % 3];
+        sendKey(code, key);
+      }
+      return true; // nothing reaches the venue while a menu is open
+    }
+    if (document.body.classList.contains("cinema")) {
+      if (index === BTN.b || index === BTN.y) { sendKey("Escape", "Escape"); return true; }
+      return false;
+    }
+    const dpad = [BTN.up, BTN.right, BTN.down, BTN.left].indexOf(index);
+    if (dpad >= 0) sendKey(`Digit${dpad + 1}`, String(dpad + 1));
+    else if (index === BTN.x) sendKey("Space", " ");
+    else if (index === BTN.y) sendKey("KeyT", "t");
+    else if (index === BTN.view) sendKey("Escape", "Escape");
+    else if (index === BTN.menu) sendKey("KeyM", "m");
+    else if (index === BTN.l3) sendKey("KeyB", "b");
+    else return false;
+    return true;
+  };
   walker.onGamepadChange = gamepad => {
     updatePadStatus(gamepad);
-    showNotice(gamepad ? "手柄已連接 · 右搖桿環視，LB / RB 換位置" : "手柄已斷開");
+    showNotice(gamepad ? "手柄已連接 · 十字鍵快捷位置，≡ 播放清單" : "手柄已斷開");
   };
   updatePadStatus([...(navigator.getGamepads?.() || [])].find(gamepad => gamepad?.connected) || null);
   walker.onGamepadStart = () => {

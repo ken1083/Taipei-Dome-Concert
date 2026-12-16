@@ -45,6 +45,7 @@ export class Viewer {
     this.onGamepadChange = () => {};
     this.onGamepadStart = () => {};
     this.onCycle = () => {};
+    this.onPadButton = () => false; // ui.js: true when it used the press (menus, D-pad hotkeys, media); then the viewer ignores it
     this.zoom = 1;
     this.onZoom = () => {};
     this.goTo("stage");
@@ -258,11 +259,13 @@ export class Viewer {
     const axes = pad.axes.slice(0, 4).map(deadZone);
     const startPressed = pressed(PAD.start) && !this.active; // A enters from the intro; it should not also jump
     if (startPressed) this.onGamepadStart();
-    if (this.active && !this.inputPaused) {
-      if (pressed(PAD.start) && !startPressed) this.jump();
-      if (pressed(PAD.previous)) this.onCycle(-1);
-      if (pressed(PAD.next)) this.onCycle(1);
-      if (pressed(PAD.zoom)) this.setZoom(this.zoom > 1 ? 1 : 3);
+    else if (this.active) {
+      for (let index = 0; index < pad.buttons.length; index++) {
+        if (!pressed(index) || this.onPadButton(index) || this.inputPaused) continue;
+        if (index === PAD.start) this.jump();
+        else if (index === PAD.previous || index === PAD.next) this.onCycle(index === PAD.next ? 1 : -1);
+        else if (index === PAD.zoom) this.setZoom(this.zoom > 1 ? 1 : 3);
+      }
     }
     this.padPrevious = pad.buttons.map((_, index) => buttonDown(pad, index));
     if (this.padPrevious.some(Boolean) || axes.some(Boolean)) this.onGamepadInput?.();
