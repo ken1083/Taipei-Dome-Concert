@@ -732,6 +732,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     setVideoTarget();
   });
   stage.setScreenLayout($("#screen-layout").value);
+  $("#led-look").addEventListener("change", event => stage.setLedLook(event.target.checked));
   $("#show-towers").addEventListener("change", event => {
     stage.setTowers(event.target.checked);
     setVideoTarget();

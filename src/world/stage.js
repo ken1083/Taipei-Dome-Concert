@@ -468,6 +468,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   scene.add(stage);
 
   const activeVideoMaterials = [];
+  const ledLook = { value: 0 }; // shared by every video material: 1 draws the LED dot grid and lifts highlights into bloom
   // Screen glow: a playing video washes the whole house in its own average colour, as LED walls do at a real show
   // (a dark scene leaves the house dark). Sampled ~8 times a second from an 8 x 4 copy of the frame.
   const GLOW = 4; // concert video averages dark (~20% grey), so its linear colour is small
@@ -612,11 +613,23 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       material.onBeforeCompile = shader => {
         shader.uniforms.uLetterbox = { value: letterbox };
         shader.uniforms.uTiles = { value: tiles };
-        shader.fragmentShader = "uniform vec2 uLetterbox;\nuniform float uTiles;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
+        shader.uniforms.uLed = ledLook;
+        shader.uniforms.uCells = { value: new THREE.Vector2(270 * screenAspect, 270) }; // 270 LED rows per screen
+        shader.fragmentShader = "uniform vec2 uLetterbox;\nuniform float uTiles;\nuniform float uLed;\nuniform vec2 uCells;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
           vec2 tileUv = vec2(uTiles > 1. ? fract(vMapUv.x) : vMapUv.x, vMapUv.y);
           vec2 boxUv = (tileUv - .5) * uLetterbox + .5;
           bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
-          diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texture2D(map, boxUv);`);
+          vec4 texel = texture2D(map, boxUv);
+          if (uLed > .5) {
+            vec2 cell = vMapUv * uCells;
+            // Round LEDs once a cell spans more than ~2 screen pixels; fades to the plain picture further away (no moire).
+            float near = 1. - smoothstep(.25, .6, max(fwidth(cell.x), fwidth(cell.y)));
+            // Gaps stay dim, not black (averages ~1, so the picture keeps its brightness); dot centres peak at 1.3,
+            // so only highlights cross the bloom threshold (1.0).
+            float dots = mix(.4, 1.3, smoothstep(.5, .2, length(fract(cell) - .5)));
+            texel.rgb *= mix(1.08, dots, near);
+          }
+          diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texel;`);
       };
       byShape.set(key, material);
       return material;
@@ -724,6 +737,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
   const setGlowLevel = value => { glow.intensity = GLOW * value; };
+  const setLedLook = on => { ledLook.value = on ? 1 : 0; };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
   const setBeamLevel = value => { beamLevel = THREE.MathUtils.clamp(value, 0, 1.5); };
   const setLightColor = color => { fixedColor = color; if (color) palette = [color]; else pickPalette(0); };
@@ -767,5 +781,5 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     : wall.mesh.visible ? { y: wall.mesh.position.y, scale: wallHeight / LED.panelHeight }
     : { y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale };
 
-  return { stage, beams, colliders, setVideo, clearVideo, hasVideo: () => activeVideoMaterials.length > 0, setScreenLayout, setTowers, mainScreen, setEnergy, setReactiveScale, setGlowLevel, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
+  return { stage, beams, colliders, setVideo, clearVideo, hasVideo: () => activeVideoMaterials.length > 0, setScreenLayout, setTowers, mainScreen, setEnergy, setReactiveScale, setGlowLevel, setLedLook, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }
