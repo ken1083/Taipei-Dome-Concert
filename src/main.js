@@ -128,10 +128,22 @@ const setRatio = value => {
   composer.setSize(window.innerWidth, window.innerHeight);
 };
 let forcedFrameMs = 0; // ?fps only: window.domeDebug.cap(fps) pins the cap for A/B tests on real machines
-const frameCap = () => forcedFrameMs || 1000 / 60;
+let capFps = 60; // settings: 60 or 30
+const frameCap = () => forcedFrameMs || 1000 / capFps;
+// 畫質 (settings): auto is the dynamic resolution above; high pins the full ratio; low turns bloom off and starts at
+// 0.8, still free to drop further.
+let quality = "auto";
+document.querySelector("#quality").addEventListener("change", event => {
+  quality = event.target.value;
+  bloom.enabled = quality !== "low";
+  ceiling = quality === "low" ? Math.min(PIXEL_RATIO, .8) : PIXEL_RATIO;
+  slow = fast = 0;
+  setRatio(ceiling);
+});
+document.querySelector("#frame-cap").addEventListener("change", event => { capFps = Number(event.target.value); slow = fast = 0; });
 function adaptResolution(now) {
   // Only judge frames inside the venue: loading and the intro hitch would otherwise pin a fast GPU at the minimum.
-  if (!walker.active) { frames = 0; windowStart = now; return; }
+  if (!walker.active || quality === "high") { frames = 0; windowStart = now; return; }
   frames += 1;
   if (now - windowStart < 1500) return;
   const fps = frames * 1000 / (now - windowStart);
