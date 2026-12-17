@@ -52,8 +52,81 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   let shuffle = false;
   const played = new Set();  // shuffle: tracks already heard this round
   const history = [];        // shuffle: what "previous" steps back through
-  let loopVideo = false;
+  let videoRepeat = "off";   // same modes as the music list; "one" uses the video element's own loop
+  let videoShuffle = false;
+  const videosSeen = new Set();
   let cues = [];
+  // Next index in a list, or -1 when done. Shuffle draws from items not yet played this round.
+  const pickNext = (items, active, shuffleOn, repeat, seen) => {
+    if (!items.length) return -1;
+    if (shuffleOn) {
+      let pool = items.filter(item => !seen.has(item));
+      if (!pool.length && repeat === "all") {
+        seen.clear();
+        pool = items.filter((item, index) => index !== active || items.length === 1);
+      }
+      return pool.length ? items.indexOf(pool[Math.floor(Math.random() * pool.length)]) : -1;
+    }
+    if (active + 1 < items.length) return active + 1;
+    return repeat === "all" ? 0 : -1;
+  };
+  // Drag handle shared by both lists: pointer drag reorders (mouse and touch); arrow keys move the row.
+  const makeHandle = (list, row, name, index, count, move) => {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "track-handle";
+    handle.innerHTML = icon("grip");
+    handle.setAttribute("aria-label", `調整順序：${name}（上下鍵移動）`);
+    handle.addEventListener("keydown", event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      move(index, to);
+      list.querySelectorAll(".track-handle")[Math.max(0, Math.min(count - 1, to))]?.focus();
+    });
+    handle.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      row.classList.add("dragging");
+      const follow = moveEvent => {
+        const rows = [...list.querySelectorAll(".track-item")];
+        const over = rows.find(other => other !== row && moveEvent.clientY < other.getBoundingClientRect().bottom && moveEvent.clientY > other.getBoundingClientRect().top);
+        if (!over) return;
+        const before = rows.indexOf(over) < rows.indexOf(row);
+        list.insertBefore(row, before ? over : over.nextSibling);
+      };
+      const drop = () => {
+        handle.removeEventListener("pointermove", follow);
+        row.classList.remove("dragging");
+        move(index, [...list.querySelectorAll(".track-item")].indexOf(row));
+      };
+      handle.addEventListener("pointermove", follow);
+      handle.addEventListener("pointerup", drop, { once: true });
+      handle.addEventListener("pointercancel", drop, { once: true });
+    });
+    return handle;
+  };
+  // Moves items[from] to `to` and returns where the active item ended up (null: nothing moved).
+  const moveItem = (items, active, from, to) => {
+    if (from === to || to < 0 || to >= items.length) return null;
+    const current = items[active];
+    items.splice(to, 0, items.splice(from, 1)[0]);
+    return items.indexOf(current);
+  };
+  const repeatLabels = { off: "循環關閉", all: "清單循環", one: "單曲循環" };
+  const paintModes = (loop, shuffleButton, repeat, shuffleOn, oneLabel) => {
+    const label = repeat === "one" ? oneLabel : repeatLabels[repeat];
+    loop.innerHTML = icon("repeat") + (repeat === "one" ? "<b class=\"badge\">1</b>" : "");
+    loop.setAttribute("aria-pressed", String(repeat !== "off"));
+    loop.setAttribute("aria-label", `${label}（點擊切換）`);
+    loop.title = label;
+    loop.classList.toggle("active", repeat !== "off");
+    shuffleButton.setAttribute("aria-pressed", String(shuffleOn));
+    shuffleButton.setAttribute("aria-label", `隨機播放${shuffleOn ? "開啟" : "關閉"}`);
+    shuffleButton.title = shuffleOn ? "隨機播放：開" : "隨機播放：關";
+    shuffleButton.classList.toggle("active", shuffleOn);
+    return label;
+  };
 
   const setStatus = (message, kind = "info") => {
     status.textContent = message;
@@ -231,39 +304,7 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
         name.textContent = track.name;
         button.append(number, name);
         button.addEventListener("click", () => loadTrack(index));
-        // Drag handle: pointer drag reorders (mouse and touch); arrow keys move the track for keyboard users.
-        const handle = document.createElement("button");
-        handle.type = "button";
-        handle.className = "track-handle";
-        handle.innerHTML = icon("grip");
-        handle.setAttribute("aria-label", `調整順序：${track.name}（上下鍵移動）`);
-        handle.addEventListener("keydown", event => {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-          event.preventDefault();
-          const to = index + (event.key === "ArrowUp" ? -1 : 1);
-          moveTrack(index, to);
-          list.querySelectorAll(".track-handle")[Math.max(0, Math.min(tracks.length - 1, to))]?.focus();
-        });
-        handle.addEventListener("pointerdown", event => {
-          event.preventDefault();
-          handle.setPointerCapture(event.pointerId);
-          row.classList.add("dragging");
-          const move = moveEvent => {
-            const rows = [...list.querySelectorAll(".track-item")];
-            const over = rows.find(other => other !== row && moveEvent.clientY < other.getBoundingClientRect().bottom && moveEvent.clientY > other.getBoundingClientRect().top);
-            if (!over) return;
-            const before = rows.indexOf(over) < rows.indexOf(row);
-            list.insertBefore(row, before ? over : over.nextSibling);
-          };
-          const drop = () => {
-            handle.removeEventListener("pointermove", move);
-            row.classList.remove("dragging");
-            moveTrack(index, [...list.querySelectorAll(".track-item")].indexOf(row));
-          };
-          handle.addEventListener("pointermove", move);
-          handle.addEventListener("pointerup", drop, { once: true });
-          handle.addEventListener("pointercancel", drop, { once: true });
-        });
+        const handle = makeHandle(list, row, track.name, index, tracks.length, moveTrack);
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "track-remove";
@@ -300,25 +341,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
   };
   const syncEnabled = () => $("#sync-audio").checked && Boolean(videoUrl);
   // Index of the track to play after the current one, or -1 when the playlist is done.
-  const upcoming = () => {
-    if (!tracks.length) return -1;
-    if (shuffle) {
-      let pool = tracks.filter(track => !played.has(track));
-      if (!pool.length && repeatMode === "all") {
-        played.clear();
-        pool = tracks.filter((track, index) => index !== activeTrack || tracks.length === 1);
-      }
-      return pool.length ? tracks.indexOf(pool[Math.floor(Math.random() * pool.length)]) : -1;
-    }
-    if (activeTrack + 1 < tracks.length) return activeTrack + 1;
-    return repeatMode === "all" ? 0 : -1;
-  };
+  const upcoming = () => pickNext(tracks, activeTrack, shuffle, repeatMode, played);
   const moveTrack = (from, to) => {
-    if (from === to || to < 0 || to >= tracks.length) return;
-    const current = tracks[activeTrack];
-    const [track] = tracks.splice(from, 1);
-    tracks.splice(to, 0, track);
-    activeTrack = tracks.indexOf(current);
+    const moved = moveItem(tracks, activeTrack, from, to);
+    if (moved === null) return;
+    activeTrack = moved;
     renderTracks();
   };
   const loadTrack = (index, resume = true) => {
@@ -481,19 +508,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       else playSyncedAudio();
     } else playMusic();
   });
-  const repeatLabels = { off: "循環關閉", all: "清單循環", one: "單曲循環" };
   const updateModeButtons = () => {
     const loop = $("#audio-loop");
-    loop.innerHTML = icon("repeat") + (repeatMode === "one" ? "<b class=\"badge\">1</b>" : "");
-    loop.setAttribute("aria-pressed", String(repeatMode !== "off"));
-    loop.setAttribute("aria-label", `${repeatLabels[repeatMode]}（點擊切換）`);
-    loop.title = repeatLabels[repeatMode];
-    loop.classList.toggle("active", repeatMode !== "off");
     const shuffleButton = $("#audio-shuffle");
-    shuffleButton.setAttribute("aria-pressed", String(shuffle));
-    shuffleButton.setAttribute("aria-label", `隨機播放${shuffle ? "開啟" : "關閉"}`);
-    shuffleButton.title = shuffle ? "隨機播放：開" : "隨機播放：關";
-    shuffleButton.classList.toggle("active", shuffle);
+    paintModes(loop, shuffleButton, repeatMode, shuffle, "單曲循環");
     // The now-playing bar mirrors both mode buttons.
     for (const [from, to] of [[loop, $("#now-loop")], [shuffleButton, $("#now-shuffle")]]) {
       to.innerHTML = from.innerHTML;
@@ -588,15 +606,23 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
       remove.innerHTML = icon("close");
       remove.setAttribute("aria-label", `從影片清單移除 ${video.name}`);
       remove.addEventListener("click", () => removeVideo(index));
-      row.append(button, remove);
+      row.append(makeHandle(list, row, video.name, index, videos.length, moveVideo), button, remove);
       list.append(row);
     });
     $("#video-previous").disabled = $("#video-next").disabled = videos.length < 2;
     updateSyncAvailability();
     updateClearButton();
   };
+  const moveVideo = (from, to) => {
+    const moved = moveItem(videos, activeVideo, from, to);
+    if (moved === null) return;
+    activeVideo = moved;
+    renderVideos();
+    showNow(); // the bar shows "video n of m"
+  };
   const loadVideo = (index, play = false) => {
     activeVideo = (index + videos.length) % videos.length;
+    videosSeen.add(videos[activeVideo]);
     videoElement.pause();
     stage.clearVideo();
     videoUrl = videos[activeVideo].url;
@@ -650,7 +676,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     else if (accepted.length && activeVideo >= 0 && videos.length > 1) setStatus(`已加入 ${accepted.length} 部影片。`, "ready");
   };
   $("#video-previous").addEventListener("click", () => loadVideo(activeVideo - 1, true));
-  $("#video-next").addEventListener("click", () => loadVideo(activeVideo + 1, true));
+  $("#video-next").addEventListener("click", () => {
+    const next = pickNext(videos, activeVideo, videoShuffle, videoRepeat, videosSeen);
+    loadVideo(next >= 0 ? next : activeVideo + 1, true);
+  });
   videoElement.addEventListener("loadedmetadata", () => {
     setVideoTarget();
     updateVideoProgress();
@@ -683,8 +712,9 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if ($("#sync-audio").checked) audioElement.pause();
   });
   videoElement.addEventListener("ended", () => {
-    // Looping a single video never reaches "ended"; otherwise play on through the list.
-    if (activeVideo + 1 < videos.length) { loadVideo(activeVideo + 1, true); return; }
+    // Single-video loop never reaches "ended"; otherwise play on through the list.
+    const next = pickNext(videos, activeVideo, videoShuffle, videoRepeat, videosSeen);
+    if (next >= 0) { loadVideo(next, true); return; }
     if ($("#sync-audio").checked) audioElement.pause();
     setStatus("影片清單已播放完畢。", "ready");
   });
@@ -711,13 +741,22 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     if (!videoElement.paused) { videoElement.pause(); return; }
     await playVideo();
   });
-  $("#video-loop").addEventListener("click", event => {
-    loopVideo = !loopVideo;
-    videoElement.loop = loopVideo;
-    event.currentTarget.setAttribute("aria-pressed", String(loopVideo));
-    event.currentTarget.setAttribute("aria-label", `影片循環${loopVideo ? "開啟" : "關閉"}`);
-    event.currentTarget.classList.toggle("active", loopVideo);
+  const updateVideoModes = () => {
+    videoElement.loop = videoRepeat === "one";
+    return paintModes($("#video-loop"), $("#video-shuffle"), videoRepeat, videoShuffle, "單部循環");
+  };
+  $("#video-loop").addEventListener("click", () => {
+    videoRepeat = { off: "all", all: "one", one: "off" }[videoRepeat];
+    setStatus(updateVideoModes(), "ready");
   });
+  $("#video-shuffle").addEventListener("click", () => {
+    videoShuffle = !videoShuffle;
+    videosSeen.clear();
+    if (activeVideo >= 0) videosSeen.add(videos[activeVideo]);
+    updateVideoModes();
+    setStatus(videoShuffle ? "影片隨機播放已開啟" : "影片隨機播放已關閉", "ready");
+  });
+  updateVideoModes();
   $("#video-seek").addEventListener("input", event => {
     if (Number.isFinite(videoElement.duration)) videoElement.currentTime = Number(event.target.value) / 1000 * videoElement.duration;
     if ($("#sync-audio").checked && activeTrack >= 0 && Number.isFinite(audioElement.duration)) {
@@ -871,10 +910,10 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     played.clear();
     history.length = 0;
     updateModeButtons();
-    loopVideo = false;
-    videoElement.loop = false;
-    $("#video-loop").setAttribute("aria-pressed", "false");
-    $("#video-loop").classList.remove("active");
+    videoRepeat = "off";
+    videoShuffle = false;
+    videosSeen.clear();
+    updateVideoModes();
     $("#video-play").disabled = true;
     $("#caption-name").textContent = "選填";
     $("#media-caption").hidden = true;

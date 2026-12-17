@@ -39,7 +39,7 @@ export function setupUI(walker, audio) {
       const [tier, zone] = station.label.split(" · ");
       const [x, y] = point((r0 + r1) / 2, (start + end) / 2).split(" ");
       badgeAt[station.id] = point(r1 - 10, end - 3).split(" ");
-      seats += `<g class="seat" role="button" tabindex="0" data-station="${station.id}" aria-label="${station.label}"><path d="M${point(r1, start)} A${r1} ${r1} 0 0 1 ${point(r1, end)} L${point(r0, end)} A${r0} ${r0} 0 0 0 ${point(r0, start)}Z"></path><text x="${x}" y="${y}">${i === keys.length >> 1 ? `${tier} ${zone}` : zone}</text></g>`;
+      seats += `<g class="seat" role="button" tabindex="0" data-station="${station.id}" aria-label="${station.label}"><path d="M${point(r1, start)} A${r1} ${r1} 0 0 1 ${point(r1, end)} L${point(r0, end)} A${r0} ${r0} 0 0 0 ${point(r0, start)}Z"></path>${i === keys.length >> 1 ? `<text class="mid${group === "rock" ? " rock" : ""}" x="${x}" y="${y}">${tier}<tspan class="zone"> ${zone}</tspan></text>` : `<text class="zone" x="${x}" y="${y}">${zone}</text>`}</g>`;
     });
   }
   // Cinema is a destination like the others: it seats you at 搖滾區 · 中, so it sits just in front of that block.

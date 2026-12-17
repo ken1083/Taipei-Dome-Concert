@@ -625,7 +625,14 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .loop-button + .loop-button { margin-left: 0; }
 }
 @media (max-width: 560px) {
-  .seat-map { max-width: 300px; margin: 0 auto; pointer-events: none; }
+  .seat-map { pointer-events: none; }
+  .seat-map-card { padding: 6px; }
+  /* The map is only a picture here (the buttons below pick): one big tier name per ring instead of 20 tiny labels. */
+  .seat-map .zone { display: none; }
+  .seat-map text.mid { font-size: 21px; font-weight: 600; }
+  .seat-map text.rock { writing-mode: vertical-rl; font-size: 19px; }
+  .seat-map .seat-stage-label { font-size: 19px; }
+  .seat-map .seat-cinema text { font-size: 13px; }
   .seat-legend { display: none; }
   .seat-list { display: grid; }
   .seat-side .seat-card { display: none; }
@@ -641,6 +648,15 @@ body[data-input="touch"] .ui-reveal { opacity: .55; }
   .seat-list { display: grid; }
   .seat-row, .seat-list-note { display: none; }
   .hud-drawer-foot { padding-top: 8px; }
+  /* Intro: sit below the topbar instead of centring, title on one line, keep only the two buttons and the privacy line. */
+  .intro { top: calc(var(--safe-t) + 62px); width: min(600px, calc(100% - 44px - var(--safe-l) - var(--safe-r))); transform: none; }
+  .intro.hidden { transform: translateX(-18px); }
+  .intro h1 { margin: 6px 0; font-size: clamp(26px, 4.6vw, 40px); line-height: 1.2; }
+  .intro h1 br, .intro-hint, .intro-steps, .input-chips { display: none; }
+  .intro-copy { font-size: var(--fs-sm); line-height: 1.5; }
+  .intro-actions { flex-wrap: nowrap; margin-top: 12px; }
+  .intro-actions .primary-button, .intro-actions .secondary-button { min-height: 46px; padding: 0 18px; font-size: var(--fs-md); }
+  .intro-privacy { margin: 10px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
