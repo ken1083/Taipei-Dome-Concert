@@ -197,21 +197,38 @@ export function buildCrowd(scene, audience) {
     mesh.setColorAt(slot, standColors[i]);
   });
 
-  // Level of detail by distance from the camera, re-split only after it moves 2 m (stations are fixed, so
-  // usually once per station). Floor: full model within 10 m, box figure to 20 m, card beyond. Stands: box
-  // figure within 20 m, card beyond.
+  // Level of detail by distance from the camera, re-split only after it moves 2 m (once per station, but every
+  // ~0.5 s while walking or flying on the stage). Floor: full model within 10 m, box figure to 20 m, card beyond.
+  // Stands: box figure within 20 m, card beyond. Only chunks within 20 m of the old or new eye are refilled, and
+  // only the filled part of each buffer is uploaded: refilling and re-uploading all ~45,000 people (about 12 MB)
+  // on every split made walking on the stage stutter.
   const FULL = 10, CARD_FROM = 20;
   const lastSplit = new THREE.Vector3(Infinity, 0, 0);
+  const previousEye = new THREE.Vector3();
   const put = (mesh, slot, matrix, colour) => {
     mesh.setMatrixAt(slot, matrix);
     mesh.setColorAt(slot, colour);
   };
+  // Ground distance from a point to a chunk's bounds, never more than to any person in it (so a skip is safe).
+  const within = (mesh, point) => Math.hypot(mesh.boundingSphere.center.x - point.x, mesh.boundingSphere.center.z - point.z) - mesh.boundingSphere.radius < CARD_FROM;
+  const touched = (mesh, eye) => within(mesh, eye) || within(mesh, previousEye);
+  const upload = (mesh, count) => {
+    if (!count) return;
+    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) {
+      if (!attribute) continue;
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, count * size);
+      attribute.needsUpdate = true;
+    }
+  };
   function splitDetail(camera) {
     const eye = camera.position;
     if (eye.distanceToSquared(lastSplit) < 4) return;
+    previousEye.copy(lastSplit);
     lastSplit.copy(eye);
     let full = 0, mid = 0, near = 0;
     floorGroups.forEach((indices, g) => {
+      if (!touched(floorCards[g], eye)) return; // all cards before and after: left as it is
       let far = 0;
       for (const i of indices) {
         const person = people[i];
@@ -222,23 +239,23 @@ export function buildCrowd(scene, audience) {
         put(h, n, headMatrices[i], headColors[i]);
       }
       floorCards[g].count = far;
+      upload(floorCards[g], far);
     });
     standGroups.forEach((indices, g) => {
+      if (!touched(standCards[g], eye)) return;
       let far = 0;
       for (const i of indices) {
         const close = Math.hypot(standPositions[i * 3] - eye.x, standPositions[i * 3 + 1] - eye.y, standPositions[i * 3 + 2] - eye.z) < CARD_FROM;
         put(close ? standNear : standCards[g], close ? near++ : far++, standMatrices[i], standColors[i]);
       }
       standCards[g].count = far;
+      upload(standCards[g], far);
     });
     body.count = head.count = full;
     midBody.count = midHead.count = mid;
     standNear.count = near;
     const unchunked = [body, head, midBody, midHead, standNear];
-    for (const mesh of [...unchunked, ...floorCards, ...standCards]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    for (const mesh of unchunked) upload(mesh, mesh.count);
     // These sets move with the camera: let the renderer recompute their bounds (null = compute on next cull).
     for (const mesh of unchunked) mesh.boundingSphere = null;
   }
