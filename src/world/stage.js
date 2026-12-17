@@ -203,26 +203,37 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     frame.rotation.y = -phi;
     videoScreens.push({ mesh: panel, frame, k, originalMaterial: material, group: k === 0 ? "main" : "side" });
   }
-  // Giant layout: one flat screen in the middle of the LED wall, as big as fits between the deck and the lighting
-  // rig, resized to the video's own aspect so the picture fills it with no black bars. In that layout the front truss
+  // Giant layout: one screen in the middle of the LED wall, as big as fits between the deck and the lighting rig,
+  // resized to the video's own aspect so the picture fills it with no black bars. In that layout the front truss
   // and everything hung on it rise by `lift`, so the screen runs on up past the rig (16:9: about 59 x 33 m).
-  const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2, lift: 12 };
+  // Curved on the wall's arc, in front of the black backdrop: a flat screen that wide sat behind the backdrop's
+  // forward-bowing sides (3.7 m at 16:9), which hid both its edges below the rig.
+  const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2, lift: 12, radius: LED.radius - .5 };
+  const arc = (radius, width) => {
+    const half = width / 2 / radius;
+    const geometry = new THREE.CylinderGeometry(radius, radius, 1, Math.max(8, Math.ceil(80 * half / LED_HALF)), 1, true, Math.PI - half, half * 2);
+    geometry.scale(-1, 1, 1); // mirrored so its front faces (and the picture) read from inside the arc
+    return geometry;
+  };
   const giant = {
-    mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1), videoScreens.find(({ k }) => k === 0).originalMaterial),
-    frame: makeBox(stage, [1, 1, .4], [0, 0, 0], materials.black),
+    mesh: new THREE.Mesh(arc(GIANT.radius, 1), videoScreens.find(({ k }) => k === 0).originalMaterial),
+    frame: new THREE.Mesh(arc(GIANT.radius + .3, 1), materials.black),
     group: "giant"
   };
   giant.originalMaterial = giant.mesh.material;
-  stage.add(giant.mesh);
+  stage.add(giant.mesh, giant.frame);
   giant.mesh.visible = giant.frame.visible = false;
   const fitGiant = aspect => {
     const height = Math.min(GIANT.top + GIANT.lift - GIANT.bottom, LED.length / aspect);
     const width = height * aspect;
-    const centre = ledPoint(0, GIANT.bottom + height / 2);
-    giant.mesh.scale.set(width, height, 1);
-    giant.mesh.position.copy(centre).add(new THREE.Vector3(0, 0, .3)); // just in front of the arc's centre line
-    giant.frame.scale.set(width + .6, height + .6, 1);
-    giant.frame.position.copy(centre);
+    giant.mesh.geometry.dispose();
+    giant.mesh.geometry = arc(GIANT.radius, width);
+    giant.mesh.scale.y = height;
+    giant.mesh.position.set(0, GIANT.bottom + height / 2, LED.centerZ);
+    giant.frame.geometry.dispose();
+    giant.frame.geometry = arc(GIANT.radius + .3, width + .6);
+    giant.frame.scale.y = height + .6;
+    giant.frame.position.copy(giant.mesh.position);
     giant.mesh.userData.aspect = aspect;
   };
   fitGiant(LED.panelWidth / LED.panelHeight);
@@ -231,7 +242,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   // most of it black, so the picture repeats across three tiles (UVs run 0-3); the idle logo repeats the same way.
   const WALL_TILES = 3;
   const wallHeight = GIANT.top - GIANT.bottom;
-  const wallGeometry = new THREE.CylinderGeometry(LED.radius - .5, LED.radius - .5, wallHeight, 160, 1, true, Math.PI - LED_HALF, LED_HALF * 2);
+  const wallGeometry = new THREE.CylinderGeometry(GIANT.radius, GIANT.radius, wallHeight, 160, 1, true, Math.PI - LED_HALF, LED_HALF * 2);
   wallGeometry.scale(-1, 1, 1); // mirrored so its front faces (and the picture) read from inside the arc
   const wallUv = wallGeometry.attributes.uv;
   for (let i = 0; i < wallUv.count; i += 1) wallUv.setX(i, wallUv.getX(i) * WALL_TILES);
