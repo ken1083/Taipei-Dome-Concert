@@ -874,6 +874,11 @@ export function setupMediaUI(walker, audio, stage, crowd, setCinemaView = () => 
     stage.setBeamLevel(Number(beamLevel.value));
     $("#beam-level-value").textContent = Number(beamLevel.value) ? `${Math.round(beamLevel.value * 100)}%` : "關閉";
   });
+  const glowLevel = $("#glow-level");
+  glowLevel.addEventListener("input", () => {
+    stage.setGlowLevel(Number(glowLevel.value));
+    $("#glow-level-value").textContent = Number(glowLevel.value) ? `${Math.round(glowLevel.value * 100)}%` : "關閉";
+  });
   const lightMode = $("#light-color-mode");
   const lightColor = $("#light-color");
   const applyLightColor = () => {

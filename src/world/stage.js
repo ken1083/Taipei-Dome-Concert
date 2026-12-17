@@ -204,8 +204,9 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     videoScreens.push({ mesh: panel, frame, k, originalMaterial: material, group: k === 0 ? "main" : "side" });
   }
   // Giant layout: one flat screen in the middle of the LED wall, as big as fits between the deck and the lighting
-  // rig, resized to the video's own aspect so the picture fills it with no black bars.
-  const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2 };
+  // rig, resized to the video's own aspect so the picture fills it with no black bars. In that layout the front truss
+  // and everything hung on it rise by `lift`, so the screen runs on up past the rig (16:9: about 59 x 33 m).
+  const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2, lift: 12 };
   const giant = {
     mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1), videoScreens.find(({ k }) => k === 0).originalMaterial),
     frame: makeBox(stage, [1, 1, .4], [0, 0, 0], materials.black),
@@ -215,7 +216,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   stage.add(giant.mesh);
   giant.mesh.visible = giant.frame.visible = false;
   const fitGiant = aspect => {
-    const height = Math.min(GIANT.top - GIANT.bottom, LED.length / aspect);
+    const height = Math.min(GIANT.top + GIANT.lift - GIANT.bottom, LED.length / aspect);
     const width = height * aspect;
     const centre = ledPoint(0, GIANT.bottom + height / 2);
     giant.mesh.scale.set(width, height, 1);
@@ -273,11 +274,15 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     makeBox(stage, [.6, RIG_Y, .6], [x, RIG_Y / 2, -59.5], trussMat);
     colliders.push(boxCollider(x, RIG_Y / 2, -59.5, .6, RIG_Y, .6));
   }
+  const frontRig = []; // lifted above the giant screen (see GIANT.lift)
   const frontTruss = [];
   for (let i = 0; i <= 60; i += 1) frontTruss.push(ledPoint(-LED_HALF * .92 + i * LED_HALF * 1.84 / 60, RIG_Y).add(new THREE.Vector3(0, 0, 1.5)));
-  stage.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frontTruss), 120, .45, 6), trussMat));
+  const frontTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frontTruss), 120, .45, 6), trussMat);
+  stage.add(frontTube);
+  frontRig.push(frontTube);
   for (const z of [-59.5, -52]) {
     const beam = makeBox(stage, [76, .7, .7], [0, RIG_Y, z], trussMat);
+    if (z === -52) frontRig.push(beam);
     if (z === -59.5) {
       beam.userData.walkable = true;
       walkables.push(beam);
@@ -285,7 +290,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   }
   for (let i = 0; i <= 6; i += 1) {
     const x = -36 + i * 12;
-    makeBox(stage, [.5, .5, 7.5], [x, RIG_Y, -55.75], trussMat);
+    frontRig.push(makeBox(stage, [.5, .5, 7.5], [x, RIG_Y, -55.75], trussMat));
   }
   lineArray(stage, -60, -34, .55);
   lineArray(stage, 60, -34, -.55);
@@ -338,6 +343,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     lamp.position.copy(p);
     stage.add(lamp);
     lamps.push({ lamp, base: lamp.material.color.clone() });
+    frontRig.push(lamp);
     const length = 34;
     const geometry = new THREE.CylinderGeometry(.18, 4.2, length, 20, 1, true);
     geometry.translate(0, -length / 2, 0);
@@ -353,6 +359,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     beams.add(cone);
   }
   stage.add(beams);
+  frontRig.push(beams);
 
   // Lasers (427 at the real show): thin additive rods fanned from the rig, shown on loud passages.
   const lasers = new THREE.Group();
@@ -367,6 +374,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     lasers.add(laser);
   }
   stage.add(lasers);
+  frontRig.push(lasers);
 
   // The row of warm bulbs above the screens, with the five coloured "神的孩子都在跳5球" set into it.
   const bulbGeometry = new THREE.SphereGeometry(.42, 12, 8);
@@ -482,6 +490,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
       const n = data.length / 4 * 255;
       glowTarget.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace);
+      // Very dark footage gets up to 1.6x so the house still reads its colour; average concert video (~20% grey,
+      // linear luminance ~0.03) is left as it is.
+      const luminance = glowTarget.r * .2126 + glowTarget.g * .7152 + glowTarget.b * .0722;
+      glowTarget.multiplyScalar(THREE.MathUtils.clamp(.03 / Math.max(luminance, 1e-4), 1, 1.6));
     }
     glow.color.lerp(glowTarget, Math.min(1, delta * 4)); // ~1/4 s: follows cuts without flicker
     glow.groundColor.copy(glow.color).multiplyScalar(.35);
@@ -711,6 +723,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     const flash = 1 + kick * 2.2 + high * r * .6 * show + flashWhite * 2;
     for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
   };
+  const setGlowLevel = value => { glow.intensity = GLOW * value; };
   const setReactiveScale = value => { reactiveScale = THREE.MathUtils.clamp(value, 0, 1); };
   const setBeamLevel = value => { beamLevel = THREE.MathUtils.clamp(value, 0, 1.5); };
   const setLightColor = color => { fixedColor = color; if (color) palette = [color]; else pickPalette(0); };
@@ -728,8 +741,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     giant.mesh.visible = giant.frame.visible = giantOn;
     wall.mesh.visible = wallOn;
     const tall = big || giantOn || wallOn;
+    // The giant screen brings its own black frame above the rig, so the backdrop stops at the rig in every tall layout.
     backdrop.scale.y = tall ? RIG_Y / backdropHeight : 1;
     backdrop.position.y = (tall ? RIG_Y : backdropHeight) / 2;
+    for (const object of frontRig) object.position.y = (object.userData.baseY ??= object.position.y) + (giantOn ? GIANT.lift : 0);
     screenScale = big ? BIG : 1;
     const step = big ? (LED.panelWidth * BIG + LED.gap) / LED.radius : PANEL_STEP;
     const y = LED.panelBottom + LED.panelHeight * screenScale / 2;
@@ -752,5 +767,5 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     : wall.mesh.visible ? { y: wall.mesh.position.y, scale: wallHeight / LED.panelHeight }
     : { y: LED.panelBottom + LED.panelHeight * screenScale / 2, scale: screenScale };
 
-  return { stage, beams, colliders, setVideo, clearVideo, hasVideo: () => activeVideoMaterials.length > 0, setScreenLayout, setTowers, mainScreen, setEnergy, setReactiveScale, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
+  return { stage, beams, colliders, setVideo, clearVideo, hasVideo: () => activeVideoMaterials.length > 0, setScreenLayout, setTowers, mainScreen, setEnergy, setReactiveScale, setGlowLevel, setBeamLevel, setLightColor, showNowPlaying, drawNowPlaying, showLevel: () => show };
 }
