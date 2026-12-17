@@ -267,7 +267,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     stage.add(mesh);
     return { mesh, frame, leg, originalMaterial: material, group: "tower" };
   });
-  const setTowers = on => { for (const { mesh, frame, leg } of towers) mesh.visible = frame.visible = leg.visible = on; };
+  // The wall layout already runs out to both sides and the towers stand in front of its ends, so it hides them.
+  let towersOn = true;
+  const showTowers = () => { for (const { mesh, frame, leg } of towers) mesh.visible = frame.visible = leg.visible = towersOn && !wall.mesh.visible; };
+  const setTowers = on => { towersOn = on; showTowers(); };
 
   // Overhead rig: towers behind the LED, a curved front truss above it and two straight trusses behind.
   for (const x of [-36, -26, -12, 12, 26, 36]) {
@@ -775,6 +778,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
       frame.rotation.y = -phi;
     }
     for (const object of overScreens) object.visible = !tall;
+    showTowers();
   };
   // Cinema frames the main picture: the giant screen, the wall's middle tile, or the centre panel.
   const mainScreen = () => giant.mesh.visible ? { y: giant.mesh.position.y, scale: giant.mesh.scale.y / LED.panelHeight }
