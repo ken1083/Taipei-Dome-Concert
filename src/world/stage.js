@@ -1,7 +1,8 @@
 import * as THREE from "three";
+import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { materials, makeCanvasTexture } from "./materials.js";
 import { themed, fitFont, onThemeChange } from "./theme.js";
-import { makeBox } from "./helpers.js";
+import { makeBox, mergeByMaterial } from "./helpers.js";
 import { boxCollider } from "./colliders.js";
 
 // Mayday "5525 回到那一天" Taipei Dome set (2025-06-27 onward), at the centre-field end.
@@ -125,8 +126,9 @@ function redCar(group, x, z) {
   group.add(car);
 }
 
-export function buildStage(scene, walkables, climbables, roofLattice = null) {
+export function buildStage(scene, walkables, climbables, roofLattice = null, renderer) {
   const stage = new THREE.Group();
+  const still = new THREE.Group(); // everything that never moves, hides or changes: merged at the end
   const colliders = [];
   // Matte: any gloss mirrors the FOH follow spot, skimming the runway, straight into the stage view.
   const deckMat = new THREE.MeshStandardMaterial({ color: "#0e1013", roughness: .92, metalness: 0 });
@@ -138,7 +140,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     mesh.position.set(x, height / 2, z);
     mesh.receiveShadow = true;
     mesh.userData.walkable = true;
-    stage.add(mesh);
+    still.add(mesh);
     walkables.push(mesh);
     // Collider stops 0.4 m short of the top so the side steps can lead onto the deck.
     colliders.push(boxCollider(x, (height - .4) / 2, z, width, height - .4, depth));
@@ -150,14 +152,14 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const bStage = new THREE.Mesh(new THREE.BoxGeometry(B_STAGE.size, B_STAGE.height, B_STAGE.size), deckMat);
   bStage.position.set(0, B_STAGE.height / 2, B_STAGE.z);
   bStage.userData.walkable = true;
-  stage.add(bStage);
+  still.add(bStage);
   walkables.push(bStage);
   colliders.push(boxCollider(0, (B_STAGE.height - .4) / 2, B_STAGE.z, B_STAGE.size, B_STAGE.height - .4, B_STAGE.size));
   // Steps from the floor onto the runway sides and the back corners of the deck.
   const stairsUp = (edgeX, z, outward, height, count, width) => {
     for (let i = 0; i < count; i += 1) {
       const h = height * (i + 1) / count;
-      const step = makeBox(stage, [.34, h, width], [edgeX + outward * (.34 * (count - i) - .17), h / 2, z], materials.darkSteel);
+      const step = makeBox(still, [.34, h, width], [edgeX + outward * (.34 * (count - i) - .17), h / 2, z], materials.darkSteel);
       step.userData.walkable = true;
       walkables.push(step);
     }
@@ -168,12 +170,12 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   }
   // Warm LED lip along the deck, runway and B stage edges.
   const lipMat = new THREE.MeshBasicMaterial({ color: "#ffc77a", toneMapped: false });
-  makeBox(stage, [DECK.x * 2, .1, .12], [0, DECK.height - .05, DECK.front + .02], lipMat);
-  for (const side of [-1, 1]) makeBox(stage, [.1, .1, runwayLength], [side * 3.52, B_STAGE.height - .05, DECK.front + runwayLength / 2], lipMat);
+  makeBox(still, [DECK.x * 2, .1, .12], [0, DECK.height - .05, DECK.front + .02], lipMat);
+  for (const side of [-1, 1]) makeBox(still, [.1, .1, runwayLength], [side * 3.52, B_STAGE.height - .05, DECK.front + runwayLength / 2], lipMat);
   const half = B_STAGE.size / 2 + .03;
   for (const side of [-1, 1]) {
-    makeBox(stage, [B_STAGE.size, .1, .12], [0, B_STAGE.height - .05, B_STAGE.z + side * half], lipMat);
-    makeBox(stage, [.12, .1, B_STAGE.size], [side * half, B_STAGE.height - .05, B_STAGE.z], lipMat);
+    makeBox(still, [B_STAGE.size, .1, .12], [0, B_STAGE.height - .05, B_STAGE.z + side * half], lipMat);
+    makeBox(still, [.12, .1, B_STAGE.size], [side * half, B_STAGE.height - .05, B_STAGE.z], lipMat);
   }
 
   // Five wide LED screens on a gentle arc, with a black scenic wall behind and below them.
@@ -285,31 +287,22 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
 
   // Overhead rig: towers behind the LED, a curved front truss above it and two straight trusses behind.
   for (const x of [-36, -26, -12, 12, 26, 36]) {
-    makeBox(stage, [.6, RIG_Y, .6], [x, RIG_Y / 2, -59.5], trussMat);
+    makeBox(still, [.6, RIG_Y, .6], [x, RIG_Y / 2, -59.5], trussMat);
     colliders.push(boxCollider(x, RIG_Y / 2, -59.5, .6, RIG_Y, .6));
   }
-  const frontRig = []; // lifted above the giant screen (see GIANT.lift)
+  const rigParts = new THREE.Group(); // the front truss and its lamps, merged below
   const frontTruss = [];
   for (let i = 0; i <= 60; i += 1) frontTruss.push(ledPoint(-LED_HALF * .92 + i * LED_HALF * 1.84 / 60, RIG_Y).add(new THREE.Vector3(0, 0, 1.5)));
-  const frontTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frontTruss), 120, .45, 6), trussMat);
-  stage.add(frontTube);
-  frontRig.push(frontTube);
-  for (const z of [-59.5, -52]) {
-    const beam = makeBox(stage, [76, .7, .7], [0, RIG_Y, z], trussMat);
-    if (z === -52) frontRig.push(beam);
-    if (z === -59.5) {
-      beam.userData.walkable = true;
-      walkables.push(beam);
-    }
-  }
-  for (let i = 0; i <= 6; i += 1) {
-    const x = -36 + i * 12;
-    frontRig.push(makeBox(stage, [.5, .5, 7.5], [x, RIG_Y, -55.75], trussMat));
-  }
-  lineArray(stage, -60, -34, .55);
-  lineArray(stage, 60, -34, -.55);
-  lineArray(stage, -34, -40, .25);
-  lineArray(stage, 34, -40, -.25);
+  rigParts.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frontTruss), 120, .45, 6), trussMat));
+  makeBox(rigParts, [76, .7, .7], [0, RIG_Y, -52], trussMat);
+  const backBeam = makeBox(still, [76, .7, .7], [0, RIG_Y, -59.5], trussMat);
+  backBeam.userData.walkable = true;
+  walkables.push(backBeam);
+  for (let i = 0; i <= 6; i += 1) makeBox(rigParts, [.5, .5, 7.5], [-36 + i * 12, RIG_Y, -55.75], trussMat);
+  lineArray(still, -60, -34, .55);
+  lineArray(still, 60, -34, -.55);
+  lineArray(still, -34, -40, .25);
+  lineArray(still, 34, -40, -.25);
 
   // Climbable ladders on the outer rig towers, with a landing on the back truss.
   const ladderTexture = makeCanvasTexture((ctx, width, height) => {
@@ -329,16 +322,23 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     ladder.position.set(x, DECK.height + (RIG_Y - DECK.height) / 2, -59.1);
     ladder.userData.climbable = true;
     ladder.userData.climbBounds = { minY: DECK.height, maxY: RIG_Y + 1.85, halfWidth: 1.1 };
-    stage.add(ladder);
+    still.add(ladder);
     climbables.push(ladder);
     colliders.push(boxCollider(x, DECK.height + (RIG_Y - DECK.height) / 2, -59.1, 2.2, RIG_Y - DECK.height, .14));
-    const landing = makeBox(stage, [2.6, .28, 1.6], [x, RIG_Y, -58.3], trussMat);
+    const landing = makeBox(still, [2.6, .28, 1.6], [x, RIG_Y, -58.3], trussMat);
     landing.userData.walkable = true;
     walkables.push(landing);
   }
 
   // Moving-head fixtures along the front truss; each throws a haze beam.
-  const lamps = [];
+  const lamps = []; // every lamp and bulb flashes together, so one material per colour
+  const lampMaterial = color => {
+    const material = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    lamps.push({ material, base: material.color.clone() });
+    return material;
+  };
+  const [warmLamp, coolLamp] = [lampMaterial("#ffcf7b"), lampMaterial("#ccecff")];
+  const lampBox = new THREE.BoxGeometry(.7, .6, .6);
   const beams = new THREE.Group();
   const beamFade = makeCanvasTexture((ctx, width, height) => {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
@@ -353,11 +353,9 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   for (let i = 0; i < fixtureCount; i += 1) {
     const phi = -LED_HALF * .85 + i * LED_HALF * 1.7 / (fixtureCount - 1);
     const p = ledPoint(phi, RIG_Y - .6).add(new THREE.Vector3(0, 0, 1.5));
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(.7, .6, .6), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? "#ffcf7b" : "#ccecff", toneMapped: false }));
+    const lamp = new THREE.Mesh(lampBox, i % 3 === 0 ? warmLamp : coolLamp);
     lamp.position.copy(p);
-    stage.add(lamp);
-    lamps.push({ lamp, base: lamp.material.color.clone() });
-    frontRig.push(lamp);
+    rigParts.add(lamp);
     const length = 34;
     const geometry = new THREE.CylinderGeometry(.18, 4.2, length, 20, 1, true);
     geometry.translate(0, -length / 2, 0);
@@ -373,7 +371,6 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     beams.add(cone);
   }
   stage.add(beams);
-  frontRig.push(beams);
 
   // Lasers (427 at the real show): thin additive rods fanned from the rig, shown on loud passages.
   const lasers = new THREE.Group();
@@ -388,20 +385,24 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     lasers.add(laser);
   }
   stage.add(lasers);
-  frontRig.push(lasers);
+  const rig = mergeByMaterial(rigParts);
+  stage.add(rig);
+  const frontRig = [rig, beams, lasers]; // lifted above the giant screen (see GIANT.lift)
 
   // The row of warm bulbs above the screens, with the five coloured "神的孩子都在跳5球" set into it.
   const bulbGeometry = new THREE.SphereGeometry(.42, 12, 8);
+  const bulbMaterial = lampMaterial("#ffcf86");
+  const bulbs = new THREE.Group();
   const overScreens = [];  // bulbs and the five fixed balls above the screens; the big-screen layout hides them
   for (let i = 0; i <= 44; i += 1) {
     const phi = -LED_HALF * .98 + i * LED_HALF * 1.96 / 44;
     if ([-2, -1, 0, 1, 2].some(k => Math.abs(phi - k * PANEL_STEP) < .035)) continue;
-    const bulb = new THREE.Mesh(bulbGeometry, new THREE.MeshBasicMaterial({ color: "#ffcf86", toneMapped: false }));
+    const bulb = new THREE.Mesh(bulbGeometry, bulbMaterial);
     bulb.position.copy(ledPoint(phi, BULB_Y)).add(new THREE.Vector3(0, 0, .8));
-    stage.add(bulb);
-    overScreens.push(bulb);
-    lamps.push({ lamp: bulb, base: bulb.material.color.clone() });
+    bulbs.add(bulb);
   }
+  overScreens.push(mergeByMaterial(bulbs));
+  stage.add(overScreens[0]);
   const balls = [];
   const addBall = (radius, position, color, fixed) => {
     const material = new THREE.MeshBasicMaterial({ map: ledBallTexture(null), color, toneMapped: false });
@@ -412,7 +413,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     const top = fixed ? RIG_Y : 70;
     const cable = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, top - position.y), materials.darkSteel);
     cable.position.set(position.x, (top + position.y) / 2, position.z);
-    stage.add(cable);
+    (fixed ? stage : still).add(cable);
     if (fixed) overScreens.push(ball, cable);
   };
   ["#ff4d5e", "#ffd84a", "#ff5ad1", "#3fd0ff", "#4dff9a"].forEach((color, index) => {
@@ -428,29 +429,30 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   for (const [w, d, x, z] of [[34, .9, 0, 5], [34, .9, 0, -5], [.9, 10, 17, 0], [.9, 10, -17, 0]]) makeBox(frame, [w, 1.2, d], [x, 0, z], trussMat);
   frame.position.set(0, 46, -6);
   frame.rotation.y = .45;
-  stage.add(frame);
+  still.add(frame);
   for (const [x, z] of [[-14, -14], [14, 2]]) {
     const hang = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 24), materials.darkSteel);
     hang.position.set(x, 58, z);
-    stage.add(hang);
+    still.add(hang);
   }
-  for (const [x, z, toward] of [[-36, 6, .9], [36, 6, -.9], [-30, 34, 2.4], [30, 34, -2.4]]) lineArray(stage, x, z, toward, 40);
+  for (const [x, z, toward] of [[-36, 6, .9], [36, 6, -.9], [-30, 34, 2.4], [30, 34, -2.4]]) lineArray(still, x, z, toward, 40);
 
   // Props on the deck block the walker: a box round each (the stage group is not yet placed, so local = world).
   const solid = object => {
     const box = new THREE.Box3().setFromObject(object);
     colliders.push({ type: "box", minX: box.min.x, maxX: box.max.x, minY: box.min.y, maxY: box.max.y, minZ: box.min.z, maxZ: box.max.z });
   };
-  redCar(stage, -14, -43);
-  solid(stage.children[stage.children.length - 1]);
+  redCar(still, -14, -43);
+  solid(still.children[still.children.length - 1]);
 
   // Front-of-house mixing platform in the middle of the floor.
-  const foh = makeBox(stage, [12, 1, 8], [0, .5, 30], deckMat);
+  const foh = makeBox(still, [12, 1, 8], [0, .5, 30], deckMat);
   foh.userData.walkable = true;
   walkables.push(foh);
-  solid(makeBox(stage, [10, .9, 1.2], [0, 1.45, 28.5], materials.black)); // no posts or roof: they framed the stage view
+  solid(makeBox(still, [10, .9, 1.2], [0, 1.45, 28.5], materials.black)); // no posts or roof: they framed the stage view
   // Stops short of the top like the decks, so a jump (about 1.1 m) lands on it.
   colliders.push(boxCollider(0, .3, 30, 12, .6, 8));
+  stage.add(mergeByMaterial(still));
 
   const stageLights = [[-30, RIG_Y - 1, -50], [30, RIG_Y - 1, -50], [-12, RIG_Y - 1, -50], [12, RIG_Y - 1, -50]];
   const fixtures = [];
@@ -484,31 +486,44 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
   const activeVideoMaterials = [];
   const ledLook = { value: 0 }; // shared by every video material: 1 draws the LED dot grid and lifts highlights into bloom
   // Screen glow: a playing video washes the whole house in its own average colour, as LED walls do at a real show
-  // (a dark scene leaves the house dark). Sampled ~8 times a second from an 8 x 4 copy of the frame.
+  // (a dark scene leaves the house dark). Sampled ~8 times a second: one pixel averaging 32 x 18 spots of the
+  // screens' video texture, read back without waiting. (Reading it through a 2D canvas copied each full frame off the
+  // GPU and stopped the page for 7-22 ms every time.)
   const GLOW = 4; // concert video averages dark (~20% grey), so its linear colour is small
   const glow = new THREE.HemisphereLight("#000000", "#000000", GLOW);
   scene.add(glow);
-  const glowCanvas = document.createElement("canvas");
-  glowCanvas.width = 8;
-  glowCanvas.height = 4;
-  const glowContext = glowCanvas.getContext("2d", { willReadFrequently: true });
+  const glowPixel = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const glowQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { map: { value: null } },
+    vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `uniform sampler2D map;
+      void main() {
+        vec3 sum = vec3(0.);
+        for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) sum += texture2D(map, (vec2(x, y) + .5) / vec2(32., 18.)).rgb;
+        gl_FragColor = vec4(sum / 576., 1.);
+      }`
+  }));
+  const glowBytes = new Uint8Array(4);
+  let glowPending = false;
   const glowTarget = new THREE.Color();
   let glowVideo = null;
   let glowSampled = -1;
   const updateGlow = (time, delta) => {
     if (!glowVideo || glowVideo.paused) glowTarget.setRGB(0, 0, 0);
-    else if (time - glowSampled > .12 && glowVideo.readyState >= glowVideo.HAVE_CURRENT_DATA) {
+    else if (!glowPending && time - glowSampled > .12 && glowVideo.readyState >= glowVideo.HAVE_CURRENT_DATA) {
       glowSampled = time;
-      glowContext.drawImage(glowVideo, 0, 0, 8, 4);
-      const data = glowContext.getImageData(0, 0, 8, 4).data;
-      let r = 0, g = 0, b = 0;
-      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
-      const n = data.length / 4 * 255;
-      glowTarget.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace);
-      // Very dark footage gets up to 1.6x so the house still reads its colour; average concert video (~20% grey,
-      // linear luminance ~0.03) is left as it is.
-      const luminance = glowTarget.r * .2126 + glowTarget.g * .7152 + glowTarget.b * .0722;
-      glowTarget.multiplyScalar(THREE.MathUtils.clamp(.03 / Math.max(luminance, 1e-4), 1, 1.6));
+      glowPending = true;
+      glowQuad.material.uniforms.map.value = activeVideoMaterials[0].texture;
+      renderer.setRenderTarget(glowPixel);
+      glowQuad.render(renderer);
+      renderer.setRenderTarget(null);
+      renderer.readRenderTargetPixelsAsync(glowPixel, 0, 0, 1, 1, glowBytes).then(([r, g, b]) => {
+        glowTarget.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+        // Very dark footage gets up to 1.6x so the house still reads its colour; average concert video (~20% grey,
+        // linear luminance ~0.03) is left as it is.
+        const luminance = glowTarget.r * .2126 + glowTarget.g * .7152 + glowTarget.b * .0722;
+        glowTarget.multiplyScalar(THREE.MathUtils.clamp(.03 / Math.max(luminance, 1e-4), 1, 1.6));
+      }).catch(() => {}).finally(() => { glowPending = false; }); // a lost context just skips this sample
     }
     glow.color.lerp(glowTarget, Math.min(1, delta * 4)); // ~1/4 s: follows cuts without flicker
     glow.groundColor.copy(glow.color).multiplyScalar(.35);
@@ -720,10 +735,12 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     });
     // Lasers only for livelier songs.
     const laserGate = THREE.MathUtils.clamp((mood - .45) * 4, 0, 1) * show;
+    const laserOpacity = beamLevel * laserGate * (high * r > .2 ? Math.min(.85, (high * r - .2) * 2.4 + kick * .4) : 0);
+    lasers.visible = laserOpacity > 0; // 28 draw calls
     lasers.children.forEach((laser, index) => {
       laser.rotation.z = laser.userData.spread + Math.sin(phase * 1.6 + index * .5 + swing) * .25 * level;
       laser.rotation.x = 1.15 + Math.sin(time * .9 + index * .3) * .12;
-      laser.material.opacity = beamLevel * laserGate * (high * r > .2 ? Math.min(.85, (high * r - .2) * 2.4 + kick * .4) : 0);
+      laser.material.opacity = laserOpacity;
     });
     fixtures.forEach(({ light, baseIntensity }, index) => {
       light.intensity = baseIntensity * (1 + level * .8 + kick * 1.1 + flashWhite * 2);
@@ -748,7 +765,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null) {
     }
     // Lamp row flashes on the beat and shimmers with the highs.
     const flash = 1 + kick * 2.2 + high * r * .6 * show + flashWhite * 2;
-    for (const { lamp, base } of lamps) lamp.material.color.copy(base).multiplyScalar(flash);
+    for (const { material, base } of lamps) material.color.copy(base).multiplyScalar(flash);
   };
   const setGlowLevel = value => { glow.intensity = GLOW * value; };
   const setLedLook = on => { ledLook.value = on ? 1 : 0; };

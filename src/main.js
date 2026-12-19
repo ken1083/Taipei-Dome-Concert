@@ -87,7 +87,7 @@ const climbables = [];
 const stageRoot = new THREE.Group();
 stageRoot.position.z = STAGE_SHIFT;
 scene.add(stageRoot);
-const stage = buildStage(stageRoot, walkables, climbables, roof.lattice);
+const stage = buildStage(stageRoot, walkables, climbables, roof.lattice, renderer);
 stageRoot.updateMatrixWorld(true);
 const { beams } = stage;
 const crowd = buildCrowd(scene, seating.audience);

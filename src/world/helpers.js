@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fieldRadius } from "./layout.js";
 
 export function tubeThrough(points, radius, material, tubularSegments = 120, radialSegments = 6) {
@@ -27,6 +28,24 @@ export function makeCylinder(group, radiusTop, radiusBottom, height, position, m
   mesh.receiveShadow = true;
   group.add(mesh);
   return mesh;
+}
+
+// The parts of a group that never move on their own, as one mesh per material: each separate part costs a draw call.
+export function mergeByMaterial(group) {
+  group.updateMatrixWorld(true);
+  const parts = new Map();
+  group.traverse(({ isMesh, geometry, material, matrixWorld }) => {
+    if (!isMesh) return;
+    if (!parts.has(material)) parts.set(material, []);
+    parts.get(material).push(geometry.clone().applyMatrix4(matrixWorld));
+  });
+  const merged = new THREE.Group();
+  for (const [material, geometries] of parts) {
+    const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    merged.add(mesh);
+  }
+  return merged;
 }
 
 export const dirPoint = (angle, r, y = 0) => new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
