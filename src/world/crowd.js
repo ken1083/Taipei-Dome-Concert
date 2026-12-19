@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { STAGE_SHIFT, STAGE_TARGET, fieldRadius } from "./layout.js";
 import { STATIONS } from "./stations.js";
-import { buildLightSticks } from "./lightsticks.js";
+import { STICK_RISE, buildLightSticks } from "./lightsticks.js";
 import { chunkedInstances, groupByChunk } from "./chunks.js";
 
 function randomSource(seed) {
@@ -13,29 +13,20 @@ function randomSource(seed) {
   };
 }
 
-function makePersonGeometry(lowDetail = false) {
-  const parts = [];
-  const add = (geometry, position, rotation = [0, 0, 0]) => {
-    const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(...position),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
-      new THREE.Vector3(1, 1, 1)
-    );
-    geometry.applyMatrix4(matrix);
-    parts.push(geometry);
-  };
-  // Far people are a few pixels tall: same silhouette, 144 triangles with the head instead of 902.
-  const [cap, radial] = lowDetail ? [1, 6] : [5, 9];
-  const [limbCap, limbRadial] = lowDetail ? [1, 3] : [4, 7];
-  add(new THREE.CapsuleGeometry(.18, .48, cap, radial), [0, .94, 0]);
-  add(new THREE.CapsuleGeometry(.085, .36, limbCap, limbRadial), [-.105, .31, 0]);
-  add(new THREE.CapsuleGeometry(.085, .36, limbCap, limbRadial), [.105, .31, 0]);
-  add(new THREE.CapsuleGeometry(.06, .38, limbCap, limbRadial), [-.235, .91, 0], [0, 0, -.12]);
-  add(new THREE.CapsuleGeometry(.06, .38, limbCap, limbRadial), [.235, .91, 0], [0, 0, .12]);
-  add(new THREE.CylinderGeometry(.07, .08, .13, lowDetail ? 4 : 8), [0, 1.38, 0]);
-  const merged = mergeGeometries(parts, false);
-  parts.forEach(part => part.dispose());
-  return merged;
+// Fans within 10 m of the camera: two poses and five hairstyles modelled by tools/crowd.py (Blender). Where each
+// pose holds its light stick, in the model's metres:
+const NEAR_MODELS = new URL("../../assets/crowd.json", import.meta.url).href;
+const GRIPS = [new THREE.Vector3(-.252, 1.55, .26), new THREE.Vector3(-.248, 1.755, .19)];
+const HAIRSTYLES = 5;
+const NEAR_MAX = 450; // about 400 people fit in a 10 m circle
+
+// The colours of one geometry, vertex by vertex, so the box figures match the near models they turn into.
+function paint(geometry, colourAt) {
+  const { position } = geometry.attributes;
+  const colours = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i += 1) colours.set(colourAt(position.getY(i), position.getZ(i)), i * 3);
+  geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  return geometry;
 }
 
 // Nobody stands where a viewing station puts the camera.
@@ -133,15 +124,11 @@ export function buildCrowd(scene, audience) {
       people.push({ x: xx, z: zz + STAGE_SHIFT, scale: .82 + random() * .42, hue: random() });
     }
   }
-  const bodyGeometry = makePersonGeometry();
-  const headGeometry = new THREE.SphereGeometry(.115, 12, 8);
   // Middle distance: the 24-triangle box body of the stand figures; beyond that, paper cards.
-  const midBodyGeometry = makeStandPersonGeometry(false);
-  const midHeadGeometry = new THREE.IcosahedronGeometry(.115, 0);
-  const bodyMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .93, metalness: 0 });
-  const headMaterial = new THREE.MeshStandardMaterial({ color: "#d5b8a2", roughness: .88 });
-  const body = new THREE.InstancedMesh(bodyGeometry, bodyMaterial, people.length);
-  const head = new THREE.InstancedMesh(headGeometry, headMaterial, people.length);
+  const midBodyGeometry = paint(makeStandPersonGeometry(false), y => y < .801 ? [.42, .46, .62] : [1, 1, 1]);
+  const midHeadGeometry = paint(new THREE.IcosahedronGeometry(.115, 1), (y, z) => z > .03 && y < .05 ? [1, 1, 1] : [.1, .07, .05]);
+  const bodyMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: .93, metalness: 0, vertexColors: true });
+  const headMaterial = new THREE.MeshStandardMaterial({ color: "#d5b8a2", roughness: .88, vertexColors: true });
   const midBody = new THREE.InstancedMesh(midBodyGeometry, bodyMaterial, people.length);
   const midHead = new THREE.InstancedMesh(midHeadGeometry, headMaterial, people.length);
   const bodyMatrices = [], headMatrices = [], bodyColors = [], headColors = [];
@@ -152,19 +139,21 @@ export function buildCrowd(scene, audience) {
   for (let i = 0; i < people.length; i += 1) {
     const person = people[i];
     dummy.position.set(person.x, 0, person.z);
-    dummy.scale.set(.82 + random() * .32, person.scale, .82 + random() * .32);
-    dummy.rotation.y = Math.atan2(-person.x, -52 + STAGE_SHIFT - person.z);
+    const width = person.scale * (.92 + random() * .16);
+    dummy.scale.set(width, person.scale, width);
+    dummy.rotation.y = Math.atan2(-person.x, -52 + STAGE_SHIFT - person.z) + (random() - .5) * .5;
     dummy.updateMatrix();
     bodyMatrices.push(dummy.matrix.clone());
     bodyColors.push(new THREE.Color(outfits[Math.floor(person.hue * outfits.length)]));
+    person.pose = random() < .7 ? 0 : 1;
+    person.hair = Math.floor(random() * HAIRSTYLES);
     dummy.position.set(person.x, 1.53 * person.scale, person.z);
-    dummy.rotation.y = Math.atan2(-person.x, -52 + STAGE_SHIFT - person.z);
     dummy.scale.setScalar(.9 + random() * .2);
     dummy.updateMatrix();
     headMatrices.push(dummy.matrix.clone());
     headColors.push(new THREE.Color(skinTones[Math.floor(random() * skinTones.length)]));
   }
-  scene.add(body, head, midBody, midHead);
+  scene.add(midBody, midHead);
   // Far floor fans: paper cards in chunks for frustum culling; splitDetail refills each chunk without the nearer ones.
   const floorGroups = groupByChunk(people.length, i => [people[i].x, people[i].z]);
   const floorCards = chunkedInstances(scene, cardGeometry(), cardMaterial("#ffffff", "#c9a088"), floorGroups, (mesh, slot, i) => {
@@ -198,13 +187,15 @@ export function buildCrowd(scene, audience) {
   });
 
   // Level of detail by distance from the camera, re-split only after it moves 2 m (once per station, but every
-  // ~0.5 s while walking or flying on the stage). Floor: full model within 10 m, box figure to 20 m, card beyond.
+  // ~0.5 s while walking or flying on the stage). Floor: near model within 10 m, box figure to 20 m, card beyond.
   // Stands: box figure within 20 m, card beyond. Only chunks within 20 m of the old or new eye are refilled, and
   // only the filled part of each buffer is uploaded: refilling and re-uploading all ~45,000 people (about 12 MB)
   // on every split made walking on the stage stutter.
-  const FULL = 10, CARD_FROM = 20;
+  const NEAR = 10, CARD_FROM = 20;
+  let nearParts = null; // until the models have loaded (or if they cannot), the box figures stand in
   const lastSplit = new THREE.Vector3(Infinity, 0, 0);
   const previousEye = new THREE.Vector3();
+  let stale = false; // split again even if the camera has not moved
   const put = (mesh, slot, matrix, colour) => {
     mesh.setMatrixAt(slot, matrix);
     mesh.setColorAt(slot, colour);
@@ -214,7 +205,7 @@ export function buildCrowd(scene, audience) {
   const touched = (mesh, eye) => within(mesh, eye) || within(mesh, previousEye);
   const upload = (mesh, count) => {
     if (!count) return;
-    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) {
+    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3], [mesh.geometry.attributes.aHold, 2]]) {
       if (!attribute) continue;
       attribute.clearUpdateRanges();
       attribute.addUpdateRange(0, count * size);
@@ -223,10 +214,13 @@ export function buildCrowd(scene, audience) {
   };
   function splitDetail(camera) {
     const eye = camera.position;
-    if (eye.distanceToSquared(lastSplit) < 4) return;
+    if (!stale && eye.distanceToSquared(lastSplit) < 4) return;
+    stale = false;
     previousEye.copy(lastSplit);
     lastSplit.copy(eye);
-    let full = 0, mid = 0, near = 0;
+    let close = 0, mid = 0, near = 0;
+    const nearMeshes = nearParts ? Object.values(nearParts) : [];
+    for (const mesh of nearMeshes) mesh.count = 0;
     floorGroups.forEach((indices, g) => {
       if (!touched(floorCards[g], eye)) return; // all cards before and after: left as it is
       let far = 0;
@@ -234,9 +228,17 @@ export function buildCrowd(scene, audience) {
         const person = people[i];
         const d = Math.hypot(person.x - eye.x, person.z - eye.z);
         if (d >= CARD_FROM) { put(floorCards[g], far++, bodyMatrices[i], bodyColors[i]); continue; }
-        const [b, h, n] = d < FULL ? [body, head, full++] : [midBody, midHead, mid++];
-        put(b, n, bodyMatrices[i], bodyColors[i]);
-        put(h, n, headMatrices[i], headColors[i]);
+        if (nearParts && d < NEAR && close < NEAR_MAX) {
+          close += 1;
+          const body = nearParts[`body${person.pose}`], hands = nearParts[`hands${person.pose}`], head = nearParts[`head${person.hair}`];
+          for (const mesh of [body, hands]) mesh.geometry.attributes.aHold.setXY(mesh.count, ...lightSticks.holdOf(i));
+          put(body, body.count++, bodyMatrices[i], bodyColors[i]);
+          put(hands, hands.count++, bodyMatrices[i], headColors[i]);
+          put(head, head.count++, bodyMatrices[i], headColors[i]);
+          continue;
+        }
+        put(midBody, mid, bodyMatrices[i], bodyColors[i]);
+        put(midHead, mid++, headMatrices[i], headColors[i]);
       }
       floorCards[g].count = far;
       upload(floorCards[g], far);
@@ -251,31 +253,57 @@ export function buildCrowd(scene, audience) {
       standCards[g].count = far;
       upload(standCards[g], far);
     });
-    body.count = head.count = full;
     midBody.count = midHead.count = mid;
     standNear.count = near;
-    const unchunked = [body, head, midBody, midHead, standNear];
+    const unchunked = [...nearMeshes, midBody, midHead, standNear];
     for (const mesh of unchunked) upload(mesh, mesh.count);
     // These sets move with the camera: let the renderer recompute their bounds (null = compute on next cull).
     for (const mesh of unchunked) mesh.boundingSphere = null;
   }
 
-  // Light sticks: one per person, held about 1.6 m up (floor people scale with their height).
+  // Light sticks: one per person, in the raised hand on the floor, about 1.55 m up in the stands.
   const holders = new Float32Array(people.length * 3 + standPositions.length);
-  people.forEach((p, i) => holders.set([p.x + (random() - .5) * .35, 1.6 * p.scale / 1.03, p.z], i * 3));
+  const grip = new THREE.Vector3();
+  people.forEach((p, i) => grip.copy(GRIPS[p.pose]).applyMatrix4(bodyMatrices[i]).toArray(holders, i * 3));
   for (let i = 0; i < standCount; i += 1) {
     holders.set([standPositions[i * 3] + (random() - .5) * .3, standPositions[i * 3 + 1] + 1.55, standPositions[i * 3 + 2]], (people.length + i) * 3);
   }
   const lightSticks = buildLightSticks(scene, holders, random);
 
-  const peopleMeshes = [body, head, midBody, midHead, standNear, ...floorCards, ...standCards];
+  const peopleMeshes = [midBody, midHead, standNear, ...floorCards, ...standCards];
   let showPeople = true;
+
+  // Arms follow the stick they hold: the model's vertex alpha says how much of the stick's rise each vertex takes.
+  const armMaterial = material => {
+    const arms = material.clone();
+    arms.onBeforeCompile = shader => {
+      for (const name of ["uTime", "uMode", "uEnergy", "uResponse"]) shader.uniforms[name] = lightSticks.uniforms[name];
+      shader.vertexShader = `attribute vec2 aHold; // the stick's phase and size\n${STICK_RISE}\n` + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        transformed.y += color.a * stickRise(atan(instanceMatrix[3].z, instanceMatrix[3].x), aHold.x) * aHold.y / length(instanceMatrix[1].xyz);`);
+    };
+    return arms;
+  };
+  new THREE.FileLoader().setResponseType("json").load(NEAR_MODELS, models => {
+    const materials = { body: armMaterial(bodyMaterial), hands: armMaterial(headMaterial), head: headMaterial.clone() }; // cloned: the models carry RGBA, the mid heads RGB
+    const loader = new THREE.BufferGeometryLoader();
+    nearParts = Object.fromEntries(Object.entries(models).map(([name, json]) => {
+      const geometry = loader.parse(json);
+      if (!name.startsWith("head")) geometry.setAttribute("aHold", new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 2), 2));
+      const mesh = new THREE.InstancedMesh(geometry, materials[name.slice(0, -1)], NEAR_MAX);
+      mesh.visible = showPeople;
+      scene.add(mesh);
+      peopleMeshes.push(mesh);
+      return [name, mesh];
+    }));
+    stale = true;
+  }, undefined, error => console.warn("Near audience models did not load; keeping the simple figures.", error));
+
   return {
     count: people.length + standCount,
     setPeopleVisible(on) {
       showPeople = on;
       for (const mesh of peopleMeshes) mesh.visible = on;
-      lastSplit.set(Infinity, 0, 0); // the camera may have moved while hidden
+      stale = true; // the camera may have moved while hidden
     },
     lightSticks,
     setReactiveScale: lightSticks.setReactiveScale,

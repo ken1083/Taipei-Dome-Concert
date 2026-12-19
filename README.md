@@ -8,6 +8,7 @@
 
 - src/main.js：場景、燈光、渲染與動畫。
 - src/world/：場館、座椅、屋頂、舞台、人群和樓梯；src/world/layout.js 集中存放依真實資料換算的尺寸，src/world/stations.js 是所有觀賞位置，src/world/lightsticks.js 是全場螢光棒（GPU 著色器動畫）。
+- assets/crowd.json：近處觀眾的模型，由 tools/crowd.py 用 Blender 產生（blender --background --python tools/crowd.py）；只是播放不需要安裝 Blender。
 - src/controls/viewer.js：固定機位、拖動環視、舞台上走動（鍵盤、手柄、觸控）。
 - src/audio.js：場館音響（左右主喇叭、延遲塔、距離與空氣衰減、隨位置變化的殘響）與合成環境音。
 - src/media.js：本機音樂播放清單、舞台影片、字幕、拖放檔案、正在播放標籤、系統媒體鍵。

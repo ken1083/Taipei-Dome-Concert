@@ -7,9 +7,23 @@ import { chunkedInstances, groupByChunk } from "./chunks.js";
 export const STICK_MODES = ["off", "solid", "cycle", "music", "rainbow", "sections", "sparkle", "wave"];
 const PALETTE = ["#7fe6ff", "#ff5fa8", "#ffd36b", "#a77bff", "#6dffb8", "#ffffff"];
 
+// How far a stick is raised right now. The arms of the fans near the camera (crowd.js) follow the same movement.
+export const STICK_RISE = /* glsl */ `
+uniform float uTime, uMode, uEnergy, uResponse;
+// Mexican wave: a crest runs round the bowl, raising the sticks it passes.
+float waveCrest(float angle) {
+  float d = mod(angle - uTime * 0.9 + 3.1416, 6.2832) - 3.1416;
+  return exp(-d * d * 18.0);
+}
+float stickRise(float angle, float phase) {
+  float bob = (0.12 + uEnergy * uResponse * 0.15) * sin(uTime * 2.1 + phase * 6.2832);
+  return int(uMode + 0.5) == 7 ? bob + waveCrest(angle) * 0.45 : bob;
+}`;
+
 const vertexShader = /* glsl */ `
 attribute vec4 aData; // angle round the bowl, distance from the stage, phase, random
-uniform float uTime, uMode, uBeatTime, uBeatCount, uEnergy, uSynced, uResponse;
+${STICK_RISE}
+uniform float uBeatTime, uBeatCount, uSynced;
 uniform vec3 uColor;
 uniform vec3 uPalette[6];
 varying vec3 vColor;
@@ -24,7 +38,6 @@ void main() {
   float wave = uTime * 2.1 + phase * 6.2832;
   float breathe = 0.8 + 0.2 * sin(uTime * 1.4 - dist * 0.08);
   float tick = uSynced > 0.5 ? uBeatCount : floor(uTime / 2.5);
-  float lift = 0.0;
   vec3 c;
   if (mode == 1) c = uColor * breathe;
   else if (mode == 2) c = pal(tick);
@@ -35,13 +48,7 @@ void main() {
   else if (mode == 4) c = hue(fract(angle / 6.2832 - uTime * 0.12));
   else if (mode == 5) c = mod(floor(angle / 6.2832 * 12.0) + tick, 2.0) < 1.0 ? uColor : vec3(0.95);
   else if (mode == 6) c = mix(uColor * 0.22, vec3(1.0), pow(max(0.0, sin(uTime * 2.3 + rnd * 91.0)), 24.0));
-  else {
-    // Mexican wave: a crest runs round the bowl, raising the sticks it passes.
-    float d = mod(angle - uTime * 0.9 + 3.1416, 6.2832) - 3.1416;
-    float k = exp(-d * d * 18.0);
-    lift = k * 0.45;
-    c = mix(uColor * 0.3, vec3(1.0), k);
-  }
+  else c = mix(uColor * 0.3, vec3(1.0), waveCrest(angle));
   float glow = 1.1 + response * 1.2 + max(0.0, 1.0 - (uTime - uBeatTime) * 3.0) * uResponse * uSynced;
   vColor = c * glow;
 
@@ -52,7 +59,7 @@ void main() {
   float sway = (0.3 + response * 0.2) * sin(wave) * (mode == 7 ? 0.3 : 1.0);
   p.y += 0.13;
   p.xy = mat2(cos(sway), sin(sway), -sin(sway), cos(sway)) * p.xy;
-  p.y += -0.13 + (0.12 + response * 0.15) * sin(wave) + lift;
+  p.y += -0.13 + stickRise(angle, phase);
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.0);
 }`;
 
@@ -79,6 +86,7 @@ export function buildLightSticks(scene, holders, random) {
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
   const data = new Float32Array(count * 4);
+  const sizes = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
     const x = holders[i * 3], z = holders[i * 3 + 2];
     data.set([Math.atan2(z, x), Math.hypot(x, z - STAGE_SHIFT + 46), random(), random()], i * 4);
@@ -93,13 +101,16 @@ export function buildLightSticks(scene, holders, random) {
     return chunkGeometry;
   }, material, groupByChunk(count, i => [holders[i * 3], holders[i * 3 + 2]]), (mesh, slot, i) => {
     position.set(holders[i * 3], holders[i * 3 + 1], holders[i * 3 + 2]);
-    scale.setScalar(.84 + random() * .5);
+    sizes[i] = .84 + random() * .5;
+    scale.setScalar(sizes[i]);
     mesh.setMatrixAt(slot, matrix.compose(position, rotation, scale));
   }, 3);
 
   const u = material.uniforms;
   return {
     count,
+    uniforms: u,
+    holdOf: i => [data[i * 4 + 2], sizes[i]], // phase and size of stick i, for the arm that holds it
     setMode(name) {
       for (const mesh of meshes) mesh.visible = name !== "off";
       u.uMode.value = Math.max(0, STICK_MODES.indexOf(name));
