@@ -1,3 +1,5 @@
 # Local tool state and test logs
 .claude/
 .playwright-mcp/
+# The owner's own videos, for local testing only
+media/

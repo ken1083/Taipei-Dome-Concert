@@ -649,6 +649,10 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
           vec2 boxUv = (tileUv - .5) * uLetterbox + .5;
           bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
           vec4 texel = texture2D(map, boxUv);
+          // Three leaves video textures sRGB-encoded; undecoded, the picture is washed out.
+          #ifdef DECODE_VIDEO_TEXTURE
+          texel = sRGBTransferEOTF(texel);
+          #endif
           if (uLed > .5) {
             vec2 cell = vMapUv * uCells;
             // Round LEDs once a cell spans more than ~2 screen pixels; fades to the plain picture further away (no moire).
