@@ -220,7 +220,7 @@ body:not(.playing) .vignette { background: linear-gradient(90deg, rgba(6,7,11,.9
 .seat-pick.active { border-color: var(--accent-hi); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .seat-pick-cinema { border-color: var(--accent-line); background: var(--accent-soft); }
 /* Any open panel puts the controls hint away (it sat on top of the seat picker at 1280 x 720). */
-body.media-open .controls-hint, body.help-open .controls-hint, body:has(.hud.open) .controls-hint { opacity: 0; }
+body.media-open .guide, body.help-open .guide, body:has(.hud.open) .guide { opacity: 0; pointer-events: none; }
 .seat-card { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid var(--accent-line); border-radius: 16px; background: var(--accent-soft); }
 .seat-card.preview { border-style: dashed; }
 .seat-card-label { color: var(--accent); font: 600 var(--fs-xs) var(--font-mono); letter-spacing: .1em; }
@@ -237,14 +237,21 @@ body:not(.on-stage) .on-stage-only { display: none !important; }
 .text-button:hover { color: var(--danger); background: rgba(232,118,106,.08); }
 
 /* ---------- Transient prompts: key hint, notice toast ---------- */
-.controls-hint { position: absolute; z-index: 3; left: calc(var(--safe-l) + 30px); bottom: calc(var(--safe-b) + 26px); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); color: var(--ink-2); font-size: var(--fs-xs); opacity: 0; pointer-events: none; transition: opacity .6s; }
-.controls-hint.visible { opacity: 1; }
-body[data-input="touch"] .controls-hint { display: none; }
-.hint-set { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.hint-sep { color: var(--ink-4); }
-.hint { display: inline-flex; align-items: center; gap: 6px; }
-.hint kbd + kbd { margin-left: -3px; }
-.hint .icon { color: var(--ink); }
+/* First-entry guide: one step at a time, each waits for the player to do it (bottom left, clear of the view). */
+.guide { position: absolute; z-index: 3; left: calc(var(--safe-l) + 30px); bottom: calc(var(--safe-b) + 26px); max-width: min(420px, calc(100vw - 60px - var(--safe-l) - var(--safe-r))); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--r); background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--shadow); color: var(--ink); font-size: var(--fs-sm); transition: opacity var(--t), transform var(--t) var(--ease); }
+.guide[hidden] { display: none; }
+.guide-count { color: var(--accent); font: 600 var(--fs-2xs) var(--font-mono); letter-spacing: .08em; }
+.guide-text { margin: 0; line-height: 1.7; }
+.guide-text strong { color: var(--accent); font-weight: 600; }
+.guide-text kbd { margin: 0 2px; }
+.guide-skip { min-height: var(--tap); padding: 0 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); font-size: var(--fs-xs); transition: color var(--t-fast), background var(--t-fast); }
+.guide-skip:hover, .guide-skip:focus-visible { background: var(--fill-1); color: var(--ink); }
+.guide.done { transform: translateY(-4px); }
+.guide.done .guide-count::before { content: "✓ "; }
+.guide.last .guide-skip { display: none; }
+body[data-input="touch"] .guide { left: 50%; transform: translateX(-50%); bottom: auto; top: calc(var(--safe-t) + 96px); width: max-content; max-width: calc(100vw - 32px - var(--safe-l) - var(--safe-r)); }
+body[data-input="touch"] .guide.done { transform: translate(-50%, -4px); }
+@media (prefers-reduced-motion: reduce) { .guide, .guide.done { transition: none; transform: none; } body[data-input="touch"] .guide { transform: translateX(-50%); } }
 .notice { position: absolute; z-index: 5; left: 50%; top: calc(var(--safe-t) + 84px); max-width: calc(100% - 32px); transform: translate(-50%, -10px); display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--r); background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--shadow); color: var(--ink); font-size: var(--fs-sm); opacity: 0; pointer-events: none; transition: opacity var(--t), transform var(--t) var(--ease); }
 .notice.show { opacity: 1; transform: translate(-50%, 0); }
 .hud.open ~ .notice { opacity: 0; } /* the open picker owns the top left; toasts would sit on it */
@@ -286,7 +293,7 @@ body[data-input="touch"] .controls-hint { display: none; }
 .now-seek input { width: 100%; height: 20px; }
 /* Keep overlays clear of the bar while it is up. */
 body.has-now .media-caption { bottom: calc(var(--safe-b) + 170px); }
-@media (max-width: 1300px) { body.has-now .controls-hint { bottom: calc(var(--safe-b) + 166px); } }
+@media (max-width: 1300px) { body.has-now .guide { bottom: calc(var(--safe-b) + 166px); } }
 
 /* ---------- Drop overlay, captions, cinema exit ---------- */
 .drop-hint { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: rgba(3,5,8,.72); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity var(--t-fast); }
@@ -301,8 +308,8 @@ body.has-now .media-caption { bottom: calc(var(--safe-b) + 170px); }
 .media-caption[hidden] { display: none; }
 .cinema .media-caption { bottom: calc(var(--safe-b) + 40px); }
 /* Cinema: nothing over the picture but a fading exit button. */
-.cinema .topbar, .cinema .hud, .cinema .touch-ui, .cinema .now-bar, .cinema .controls-hint, .cinema .footer, .cinema .vignette, .cinema .notice { opacity: 0 !important; pointer-events: none !important; }
-.playing.ui-hidden .topbar, .playing.ui-hidden .hud, .playing.ui-hidden .touch-ui, .playing.ui-hidden .now-bar, .playing.ui-hidden .controls-hint { opacity: 0 !important; pointer-events: none !important; }
+.cinema .topbar, .cinema .hud, .cinema .touch-ui, .cinema .now-bar, .cinema .guide, .cinema .footer, .cinema .vignette, .cinema .notice { opacity: 0 !important; pointer-events: none !important; }
+.playing.ui-hidden .topbar, .playing.ui-hidden .hud, .playing.ui-hidden .touch-ui, .playing.ui-hidden .now-bar { opacity: 0 !important; pointer-events: none !important; }
 /* Hidden UI: a faint corner button that wakes on hover or focus (on touch it is always tappable). */
 .ui-reveal { position: absolute; z-index: 6; top: calc(var(--safe-t) + 14px); right: calc(var(--safe-r) + 14px); display: none; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 16px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--glass-strong); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); color: var(--ink); font-size: var(--fs-sm); opacity: 0; transition: opacity .3s; }
 .playing.ui-hidden:not(.cinema) .ui-reveal { display: flex; }

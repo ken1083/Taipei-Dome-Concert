@@ -6,7 +6,6 @@ export function setupUI(walker, audio) {
   const hud = $("#hud");
   const touchUI = $("#touch-ui");
   const hudToggle = $("#hud-toggle");
-  const controlsHint = $("#controls-hint");
   const canvas = $("#scene");
   const notice = $("#notice");
   const soundButton = $("#sound");
@@ -16,7 +15,6 @@ export function setupUI(walker, audio) {
   const helpClose = $("#help-close");
   const padStatus = $("#pad-status");
   let noticeTimer = 0;
-  let hintTimer = 0;
 
   // Safari pinch-zooms the page even on a no-zoom viewport; the scene owns every gesture.
   for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, event => event.preventDefault());
@@ -358,22 +356,60 @@ export function setupUI(walker, audio) {
     walker.activate();
     if (introduced) return; // the first entry of this page load introduces the controls; later ones go straight in
     introduced = true;
-    if (document.body.dataset.input === "touch") {
-      showNotice("拖曳畫面環視 · 左上換位置");
-    } else {
-      // Key hint fades after a few seconds, as in most PC games; the full list stays in the guide (H).
-      controlsHint.classList.add("visible");
-      window.clearTimeout(hintTimer);
-      hintTimer = window.setTimeout(() => controlsHint.classList.remove("visible"), 9000);
-    }
+    startGuide();
   });
+
+  // First-entry guide: one step at a time, in the words of the device in use; each step ends when the player has
+  // done it, so someone who already knows the controls is through in seconds. Nothing is remembered between visits.
+  const pad = key => `<kbd class="pad">${key}</kbd>`;
+  const GUIDE = [
+    { done: s => Math.abs(walker.yaw - s.yaw) + Math.abs(walker.pitch - s.pitch) > .5,
+      kbm: "點一下畫面，再移動滑鼠<strong>環視四周</strong>", touch: "拖曳畫面<strong>環視四周</strong>", pad: `推右搖桿${pad("R")}<strong>環視四周</strong>` },
+    { only: () => walker.station.id === "stage", done: s => walker.position.distanceTo(s.position) > 1.5,
+      kbm: "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>在舞台上<strong>走動</strong>，按住 <kbd>Shift</kbd> 跑", touch: "按住左下角拖動，在舞台上<strong>走動</strong>", pad: `推左搖桿${pad("L")}在舞台上<strong>走動</strong>` },
+    { done: s => walker.station !== s.station,
+      kbm: "按 <kbd>L</kbd> 打開座位圖<strong>換位置</strong>，或按 <kbd>1</kbd>–<kbd>5</kbd> 直接過去", touch: "點左上角「你在」<strong>換位置</strong>", pad: `${pad("LB")}${pad("RB")}<strong>換位置</strong>，十字鍵直接過去` },
+    { done: () => document.body.classList.contains("media-open") || document.body.classList.contains("has-now"),
+      kbm: "按 <kbd>M</kbd> 打開播放清單，<strong>放進你的音樂或影片</strong>", touch: "點右上角「播放清單」，<strong>放進你的音樂或影片</strong>", pad: `按 ${pad("≡")} 打開播放清單，<strong>放進你的音樂或影片</strong>` },
+  ];
+  const GUIDE_END = { kbm: "都會了。其他操作按 <kbd>H</kbd> 看操作指南", touch: "都會了。其他操作在右上角「⋯」→「操作指南」", pad: "都會了。其他操作在右上角「⋯」→「操作指南」" };
+  const guide = $("#guide");
+  let guideTimer = 0;
+  const stopGuide = () => { window.clearInterval(guideTimer); guide.hidden = true; };
+  function startGuide() {
+    let step = -1, start = null, shown = "", pause = 0;
+    const next = () => {
+      do step += 1; while (step < GUIDE.length && GUIDE[step].only && !GUIDE[step].only());
+      start = { yaw: walker.yaw, pitch: walker.pitch, position: walker.position.clone(), station: walker.station };
+      guide.classList.remove("done");
+      guide.classList.toggle("last", step === GUIDE.length);
+      shown = "";
+    };
+    next();
+    guide.hidden = false;
+    guideTimer = window.setInterval(() => {
+      if (!walker.active) return stopGuide();
+      const input = document.body.dataset.input;
+      const current = GUIDE[step] ?? GUIDE_END;
+      if (shown !== input) { // follows a change of device mid-step
+        $("#guide-count").textContent = step < GUIDE.length ? `${step + 1} / ${GUIDE.length}` : "完成";
+        $("#guide-text").innerHTML = current[input];
+        shown = input;
+      }
+      if (pause > 0) { pause -= 1; if (!pause) step < GUIDE.length ? next() : stopGuide(); return; }
+      if (step === GUIDE.length) { pause = 30; return; } // the closing line stays 6 s
+      if (current.only && !current.only()) return next();
+      if (current.done(start)) { guide.classList.add("done"); pause = 4; }
+    }, 200);
+  }
+  $("#guide-skip").addEventListener("click", stopGuide);
   $("#exit").addEventListener("click", () => {
     if (helpLayer.classList.contains("open")) setHelpOpen(false);
     walker.deactivate();
     intro.classList.remove("hidden");
     hud.classList.remove("visible");
     touchUI.classList.remove("visible");
-    controlsHint.classList.remove("visible");
+    stopGuide();
     document.body.classList.remove("playing", "on-stage");
     setHudOpen(false);
   });

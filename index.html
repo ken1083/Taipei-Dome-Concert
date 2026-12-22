@@ -91,10 +91,7 @@
           </div>
         </div>
       </aside>
-      <div class="controls-hint" id="controls-hint" aria-hidden="true">
-        <span class="hint-set kbm-only"><span class="hint"><svg class="icon" aria-hidden="true"><use href="#i-mouse"/></svg>點畫面，移動滑鼠環視<span class="hint-sep">·</span>滾輪放大</span><span class="hint"><kbd>L</kbd>換位置<span class="hint-sep">·</span><kbd>1</kbd>–<kbd>5</kbd>快速切換</span><span class="hint on-stage-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>舞台上走動<span class="hint-sep">·</span><kbd>Shift</kbd>跑</span><span class="hint"><kbd>M</kbd>播放清單<span class="hint-sep">·</span><kbd>O</kbd>設定<span class="hint-sep">·</span><kbd>H</kbd>操作指南</span></span>
-        <span class="hint-set pad-only"><span class="hint"><kbd class="pad">R</kbd>環視</span><span class="hint"><kbd class="pad">十字鍵</kbd>快捷位置</span><span class="hint"><kbd class="pad">LB</kbd><kbd class="pad">RB</kbd>換位置</span><span class="hint"><kbd class="pad">≡</kbd>播放清單</span><span class="hint on-stage-only"><kbd class="pad">L</kbd>舞台上走動</span><span class="hint"><kbd class="pad pad-a">A</kbd>跳</span></span>
-      </div>
+      <div class="guide" id="guide" role="status" aria-live="polite" hidden><span class="guide-count" id="guide-count"></span><p class="guide-text" id="guide-text"></p><button id="guide-skip" class="guide-skip" type="button">跳過</button></div>
       <div class="help-layer" id="help-layer" aria-hidden="true">
         <button id="help-backdrop" class="help-backdrop" type="button" tabindex="-1" aria-label="關閉操作指南"></button>
         <aside class="help-panel" id="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
