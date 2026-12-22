@@ -119,8 +119,29 @@ window.setTimeout(() => loading.classList.add("done"), 650);
 // Dynamic resolution: when frames run slow (a weaker GPU, a big fullscreen window), render fewer pixels so
 // the scene and the video on its screens stay smooth. Each change reallocates the bloom targets (a visible hitch),
 // so it must settle: drop after two slow windows, and a ratio that proved too slow becomes the new ceiling, so it
-// never climbs back into it and flip-flops.
+// never climbs back into it and flip-flops. Fewer pixels only help when the GPU is the bottleneck; on a slow CPU
+// they just blur the picture (4-6x CPU throttle: 0.6 gained 0-6 fps). Where the browser can time the GPU, a slow
+// window only counts if the GPU was busy for most of it; where it cannot (most phones), every slow window counts.
 let frames = 0, windowStart = performance.now(), ratio = PIXEL_RATIO, ceiling = PIXEL_RATIO, slow = 0, fast = 0;
+const gl = renderer.getContext(), gpuTimer = gl.getExtension("EXT_disjoint_timer_query_webgl2"), gpuQueries = [];
+let gpuMs = 0, gpuTimed = 0, gpuShare = null;
+function timeGpu(render) {
+  if (!gpuTimer) return render();
+  const query = gl.createQuery();
+  gl.beginQuery(gpuTimer.TIME_ELAPSED_EXT, query);
+  render();
+  gl.endQuery(gpuTimer.TIME_ELAPSED_EXT);
+  gpuQueries.push(query);
+  // Results arrive a few frames late; if they stop coming (a lost context), keep only the newest few.
+  while (gpuQueries.length > 8 || gpuQueries.length && gl.getQueryParameter(gpuQueries[0], gl.QUERY_RESULT_AVAILABLE)) {
+    const done = gpuQueries.shift();
+    if (gpuQueries.length < 8 && !gl.getParameter(gpuTimer.GPU_DISJOINT_EXT)) {
+      gpuMs += gl.getQueryParameter(done, gl.QUERY_RESULT) / 1e6;
+      gpuTimed += 1;
+    }
+    gl.deleteQuery(done);
+  }
+}
 const setRatio = value => {
   ratio = value;
   renderer.setPixelRatio(ratio);
@@ -143,15 +164,17 @@ document.querySelector("#quality").addEventListener("change", event => {
 document.querySelector("#frame-cap").addEventListener("change", event => { capFps = Number(event.target.value); slow = fast = 0; });
 function adaptResolution(now) {
   // Only judge frames inside the venue: loading and the intro hitch would otherwise pin a fast GPU at the minimum.
-  if (!walker.active || quality === "high") { frames = 0; windowStart = now; return; }
+  if (!walker.active) { frames = gpuMs = gpuTimed = 0; windowStart = now; return; }
   frames += 1;
   if (now - windowStart < 1500) return;
   const fps = frames * 1000 / (now - windowStart);
-  frames = 0;
+  // Share of the window the GPU spent on our frames (timed frames scaled up to all of them); null if unknown.
+  gpuShare = gpuTimed ? gpuMs / gpuTimed * frames / (now - windowStart) : null;
+  frames = gpuMs = gpuTimed = 0;
   windowStart = now;
-  if (document.hidden) return;
+  if (document.hidden || quality === "high") return;
   const target = 1000 / frameCap();
-  slow = fps < target * .83 ? slow + 1 : 0;
+  slow = fps < target * .83 && (gpuShare === null || gpuShare > .7) ? slow + 1 : 0;
   fast = fps > target * .97 ? fast + 1 : 0;
   if (slow >= 2 && ratio > .6) {
     ceiling = Math.max(.6, ratio - .15);
@@ -183,7 +206,7 @@ function updatePerf(now) {
   if (quality) videoSeen = { dropped: quality.droppedVideoFrames, total: quality.totalVideoFrames };
   const canvas = renderer.domElement;
   perf.textContent = `${(perfFrames * 1000 / (now - perfStart)).toFixed(0)} fps · 最慢 ${perfWorst.toFixed(0)} ms · ` +
-    `上限 ${Math.round(1000 / frameCap())} · 解析度 ${canvas.width}×${canvas.height} (×${ratio.toFixed(2)})` + (total ? ` · 影片掉格 ${dropped}/${total}` : "") + `\n${gpuName}`;
+    `上限 ${Math.round(1000 / frameCap())} · 顯卡 ${gpuShare === null ? "—" : Math.round(gpuShare * 100) + "%"} · 解析度 ${canvas.width}×${canvas.height} (×${ratio.toFixed(2)})` + (total ? ` · 影片掉格 ${dropped}/${total}` : "") + `\n${gpuName}`;
   perfFrames = 0;
   perfWorst = 0;
   perfStart = now;
@@ -209,7 +232,7 @@ function frame() {
   houseLight.intensity = .65 - .25 * stage.showLevel();
   stage.drawNowPlaying(audio.spectrum(), elapsed);
   beams.rotation.y = Math.sin(elapsed * .17) * .075;
-  composer.render(delta);
+  timeGpu(() => composer.render(delta));
   adaptResolution(now);
   if (perf) updatePerf(now);
 }
