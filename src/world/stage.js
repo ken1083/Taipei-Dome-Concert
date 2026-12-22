@@ -17,7 +17,8 @@ const DECK = { x: 38, front: -38, back: -60, height: 2.2 };
 // 125 m wall of five screens (B'in Music). The 2025-06-28 Commons photo gives each screen about 2.1 : 1 and gaps of
 // about 0.135 x the screen width: 5w + 4g = 125 -> w 22.6, g 3.05, h 10.75 m, i.e. 1,215 m2, or 0.37 m2 for each
 // of the 3,322 panels (about a 0.6 m cabinet).
-const LED = { radius: 120, centerZ: 62, length: 125, panelWidth: 22.6, panelHeight: 10.75, panelBottom: 4.6, gap: 3.05 };
+// The show's panels were ~2.1:1; here they are 16:9 so the usual video fills them (22.4 x 12.6 m each).
+const LED = { radius: 120, centerZ: 62, length: 125, panelWidth: 22.4, panelHeight: 12.6, panelBottom: 4.6, gap: 3.25 };
 const LED_HALF = LED.length / 2 / LED.radius;
 const PANEL_STEP = (LED.panelWidth + LED.gap) / LED.radius;
 const RIG_Y = 25;
@@ -211,10 +212,12 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
   // Curved on the wall's arc, in front of the black backdrop: a flat screen that wide sat behind the backdrop's
   // forward-bowing sides (3.7 m at 16:9), which hid both its edges below the rig.
   const GIANT = { bottom: DECK.height + .4, top: RIG_Y - 1.2, lift: 12, radius: LED.radius - .5 };
-  const arc = (radius, width) => {
+  const arc = (radius, width, tiles = 1) => {
     const half = width / 2 / radius;
     const geometry = new THREE.CylinderGeometry(radius, radius, 1, Math.max(8, Math.ceil(80 * half / LED_HALF)), 1, true, Math.PI - half, half * 2);
     geometry.scale(-1, 1, 1); // mirrored so its front faces (and the picture) read from inside the arc
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i += 1) uv.setX(i, uv.getX(i) * tiles);
     return geometry;
   };
   const giant = {
@@ -225,11 +228,12 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
   giant.originalMaterial = giant.mesh.material;
   stage.add(giant.mesh, giant.frame);
   giant.mesh.visible = giant.frame.visible = false;
-  const fitGiant = aspect => {
+  // tiles > 1 repeats the picture across the screen (the 2:1 idle logo on the 32:9 screen).
+  const fitGiant = (aspect, tiles = 1) => {
     const height = Math.min(GIANT.top + GIANT.lift - GIANT.bottom, LED.length / aspect);
     const width = height * aspect;
     giant.mesh.geometry.dispose();
-    giant.mesh.geometry = arc(GIANT.radius, width);
+    giant.mesh.geometry = arc(GIANT.radius, width, tiles);
     giant.mesh.scale.y = height;
     giant.mesh.position.set(0, GIANT.bottom + height / 2, LED.centerZ);
     giant.frame.geometry.dispose();
@@ -239,6 +243,25 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
     giant.mesh.userData.aspect = aspect;
   };
   fitGiant(LED.panelWidth / LED.panelHeight);
+  // Fixed-shape giant layouts (2.39:1, 32:9, 16:9 over the LED floor); null follows the video's own shape.
+  let giantShape = null;
+
+  // LED floor layout: the whole deck top is a screen, seen from the stands above. The picture repeats on its two
+  // halves (38 x 22 m each, close to 16:9), so it fills the floor; a little dimmed, as floors run.
+  const floorGeometry = new THREE.PlaneGeometry(DECK.x * 2, DECK.front - DECK.back);
+  const floorUv = floorGeometry.attributes.uv;
+  for (let i = 0; i < floorUv.count; i += 1) floorUv.setX(i, floorUv.getX(i) * 2);
+  const floorIdle = videoScreens.find(({ k }) => k === 1).originalMaterial; // starry side-panel art
+  floorIdle.map.wrapS = THREE.RepeatWrapping;
+  const ledFloor = { mesh: new THREE.Mesh(floorGeometry, floorIdle), group: "giant" };
+  ledFloor.originalMaterial = ledFloor.mesh.material;
+  ledFloor.mesh.rotation.x = -Math.PI / 2; // picture's top toward the back of the stage
+  ledFloor.mesh.position.set(0, DECK.height + .02, (DECK.front + DECK.back) / 2);
+  ledFloor.mesh.userData.aspect = DECK.x / (DECK.front - DECK.back);
+  ledFloor.mesh.userData.tiles = 2;
+  ledFloor.mesh.userData.gain = .75;
+  ledFloor.mesh.visible = false;
+  stage.add(ledFloor.mesh);
 
   // Wall layout: the whole LED arc, deck to rig, as one curved screen (~125 x 21 m). One 16:9 picture would leave
   // most of it black, so the picture repeats across three tiles (UVs run 0-3); the idle logo repeats the same way.
@@ -280,9 +303,9 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
     stage.add(mesh);
     return { mesh, frame, leg, originalMaterial: material, group: "tower" };
   });
-  // The wall layout already runs out to both sides and the towers stand in front of its ends, so it hides them.
+  // On in every layout; in front of the wall's ends they hide part of it, which the switch leaves to the viewer.
   let towersOn = true;
-  const showTowers = () => { for (const { mesh, frame, leg } of towers) mesh.visible = frame.visible = leg.visible = towersOn && !wall.mesh.visible; };
+  const showTowers = () => { for (const { mesh, frame, leg } of towers) mesh.visible = frame.visible = leg.visible = towersOn; };
   const setTowers = on => { towersOn = on; showTowers(); };
 
   // Overhead rig: towers behind the LED, a curved front truss above it and two straight trusses behind.
@@ -545,7 +568,11 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
     // The giant screen and the wall mirror the centre panel (logo or now-playing) whenever they have no video.
     if (!activeVideoMaterials.some(({ screenMesh }) => screenMesh === giant.mesh)) {
       giant.mesh.material = centre.mesh.material;
-      fitGiant(LED.panelWidth / LED.panelHeight);
+      const aspect = giantShape ?? LED.panelWidth / LED.panelHeight;
+      const tiles = Math.max(1, Math.round(aspect / 2)); // the logo is drawn 2:1
+      fitGiant(aspect, tiles);
+      const map = giant.mesh.material.map;
+      if (tiles > 1 && map && map.wrapS !== THREE.RepeatWrapping) { map.wrapS = THREE.RepeatWrapping; map.needsUpdate = true; }
     }
     if (!activeVideoMaterials.some(({ screenMesh }) => screenMesh === wall.mesh)) {
       wall.mesh.material = centre.mesh.material;
@@ -613,46 +640,98 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
     // The giant screen and the wall take the video whatever the target: each is the only main screen in its layout.
     // The towers count as side screens.
     const groupOf = group => group === "tower" ? "side" : group;
-    const targets = [...videoScreens, giant, wall, ...towers].filter(({ group, mesh }) => mesh.visible && (target === "all" || groupOf(group) === target || group === "giant"));
+    const targets = [...videoScreens, giant, wall, ledFloor, ...towers].filter(({ group, mesh }) => mesh.visible && (target === "all" || groupOf(group) === target || group === "giant"));
     if (!video.videoWidth || !video.videoHeight || !targets.length) return false;
-    if (giant.mesh.visible) fitGiant(video.videoWidth / video.videoHeight);
     // One texture for every screen: each VideoTexture re-uploads the full frame, so five of them cost five uploads
     // per video frame (the stutter on long 1080p films). One material per screen shape (aspect and tiles).
     const texture = new THREE.VideoTexture(video);
     texture.colorSpace = THREE.SRGBColorSpace;
+    // Mipmaps give the bar fill its blur for free (one small mip level) and steady the picture on far screens.
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
     // VideoTexture refreshes on requestVideoFrameCallback, which only fires for frames Chrome presents on the page;
     // when it drops most of them (seen: 11 of 12 on a 165 Hz laptop) the screens update twice a second. Also upload
     // whenever a new frame has been decoded (once per video frame, not per render frame).
+    // Black bars baked into the file (a 2.39:1 film inside a 16:9 frame) are cropped off, so the picture fills the
+    // screens. Measured on a few frames over the first ~20 s, keeping the thinnest bars seen: a dark shot is never
+    // mistaken for bars. crop = left, bottom, width, height of the picture inside the frame (UV).
+    const crop = { value: new THREE.Vector4(0, 0, 1, 1) };
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 64;
+    const probeContext = probe.getContext("2d", { willReadFrequently: true });
+    let bars = [32, 32], probes = 0, probed = -Infinity;
+    const findBars = () => {
+      probeContext.drawImage(video, 0, 0, 64, 64);
+      const px = probeContext.getImageData(0, 0, 64, 64).data;
+      const dark = (x, y) => Math.max(px[(y * 64 + x) * 4], px[(y * 64 + x) * 4 + 1], px[(y * 64 + x) * 4 + 2]) < 28;
+      const run = (line, from, step) => { let n = 0; while (n < 32 && line(from + n * step)) n += 1; return n; };
+      const row = y => { for (let x = 0; x < 64; x += 1) if (!dark(x, y)) return false; return true; };
+      const col = x => { for (let y = 0; y < 64; y += 1) if (!dark(x, y)) return false; return true; };
+      const top = run(row, 0, 1);
+      if (top === 32) return; // an all-black frame says nothing
+      const found = [Math.min(run(col, 0, 1), run(col, 63, -1)), Math.min(top, run(row, 63, -1))];
+      bars = bars.map((b, i) => Math.min(b, found[i]));
+      const [bx, by] = bars.map(b => b >= 3 ? b / 64 : 0); // under ~5% is a soft edge, not a bar
+      if (bx === crop.value.x && by === crop.value.y) return;
+      crop.value.set(bx, by, 1 - 2 * bx, 1 - 2 * by);
+      refit();
+    };
     let decoded = -1;
     texture.update = () => {
       const count = video.getVideoPlaybackQuality?.().totalVideoFrames ?? Math.floor(video.currentTime * 30);
       if (count !== decoded && video.readyState >= video.HAVE_CURRENT_DATA) {
         decoded = count;
         texture.needsUpdate = true;
+        const now = performance.now();
+        if (probes < 8 && !video.paused && now - probed > 2500) {
+          probes += 1;
+          probed = now;
+          try { findBars(); } catch { probes = 8; } // a cross-origin video can't be read: keep the full frame
+        }
       }
     };
-    const videoAspect = video.videoWidth / video.videoHeight;
     const byShape = new Map();
-    const materialFor = (screenAspect, tiles) => {
-      const key = `${screenAspect}:${tiles}`;
-      if (byShape.has(key)) return byShape.get(key);
-      // Letterbox: show the whole picture, black bars where the aspect ratios differ (no crop, no stretch).
-      const letterbox = videoAspect > screenAspect ? new THREE.Vector2(1, videoAspect / screenAspect) : new THREE.Vector2(screenAspect / videoAspect, 1);
+    const contentAspect = () => video.videoWidth * crop.value.z / (video.videoHeight * crop.value.w);
+    // Letterbox: the whole picture fits the screen; where the shapes differ, the bars get a blurred fill.
+    const refit = () => {
+      const aspect = contentAspect();
+      lastAspect = aspect;
+      for (const { screenAspect, letterbox } of byShape.values()) {
+        letterbox.value.set(Math.max(1, screenAspect / aspect), Math.max(1, aspect / screenAspect));
+      }
+      if (giant.mesh.visible) fitGiant(giantShape ?? aspect);
+    };
+    const materialFor = (screenAspect, tiles, gain) => {
+      const key = `${screenAspect}:${tiles}:${gain}`;
+      if (byShape.has(key)) return byShape.get(key).material;
+      const letterbox = { value: new THREE.Vector2(1, 1) };
       const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side: THREE.DoubleSide });
       material.onBeforeCompile = shader => {
-        shader.uniforms.uLetterbox = { value: letterbox };
+        shader.uniforms.uLetterbox = letterbox;
+        shader.uniforms.uCrop = crop;
         shader.uniforms.uTiles = { value: tiles };
+        shader.uniforms.uGain = { value: gain };
         shader.uniforms.uLed = ledLook;
         shader.uniforms.uCells = { value: new THREE.Vector2(270 * screenAspect, 270) }; // 270 LED rows per screen
-        shader.fragmentShader = "uniform vec2 uLetterbox;\nuniform float uTiles;\nuniform float uLed;\nuniform vec2 uCells;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
+        shader.fragmentShader = "uniform vec2 uLetterbox;\nuniform vec4 uCrop;\nuniform float uTiles;\nuniform float uGain;\nuniform float uLed;\nuniform vec2 uCells;\n" + shader.fragmentShader.replace("#include <map_fragment>", `
           vec2 tileUv = vec2(uTiles > 1. ? fract(vMapUv.x) : vMapUv.x, vMapUv.y);
           vec2 boxUv = (tileUv - .5) * uLetterbox + .5;
           bool outside = any(lessThan(boxUv, vec2(0.))) || any(greaterThan(boxUv, vec2(1.)));
-          vec4 texel = texture2D(map, boxUv);
+          vec2 uvScale = uLetterbox * uCrop.zw;
+          // Explicit gradients: fract() above jumps at the wall's tile seams, which would pick the smallest mip there.
+          vec4 texel = textureGrad(map, uCrop.xy + boxUv * uCrop.zw, dFdx(vMapUv) * uvScale, dFdy(vMapUv) * uvScale);
+          if (outside) {
+            // Bars: a dimmed, heavily blurred close-up of the same picture (as TV does around portrait clips).
+            vec2 coverUv = uCrop.xy + ((tileUv - .5) * uLetterbox / max(uLetterbox.x, uLetterbox.y) + .5) * uCrop.zw;
+            texel = vec4(0.);
+            for (int i = 0; i < 5; i++) texel += textureLod(map, coverUv + .03 * vec2(i == 1 ? 1. : i == 2 ? -1. : 0., i == 3 ? 1. : i == 4 ? -1. : 0.), 5.);
+            texel *= .2;
+          }
           // Three leaves video textures sRGB-encoded; undecoded, the picture is washed out.
           #ifdef DECODE_VIDEO_TEXTURE
           texel = sRGBTransferEOTF(texel);
           #endif
+          texel.rgb *= outside ? uGain * .45 : uGain;
           if (uLed > .5) {
             vec2 cell = vMapUv * uCells;
             // Round LEDs once a cell spans more than ~2 screen pixels; fades to the plain picture further away (no moire).
@@ -662,16 +741,17 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
             float dots = mix(.4, 1.3, smoothstep(.5, .2, length(fract(cell) - .5)));
             texel.rgb *= mix(1.08, dots, near);
           }
-          diffuseColor *= outside ? vec4(0., 0., 0., 1.) : texel;`);
+          diffuseColor *= texel;`);
       };
-      byShape.set(key, material);
+      byShape.set(key, { material, screenAspect, letterbox });
       return material;
     };
     for (const { mesh, originalMaterial } of targets) {
-      const material = materialFor(mesh.userData.aspect, mesh.userData.tiles || 1);
+      const material = materialFor(mesh.userData.aspect, mesh.userData.tiles || 1, mesh.userData.gain ?? 1);
       mesh.material = material;
       activeVideoMaterials.push({ screenMesh: mesh, originalMaterial, material, texture });
     }
+    refit();
     glowVideo = video;
     refreshCentre();
     return targets.length > 0;
@@ -778,17 +858,22 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
   const setLightColor = color => { fixedColor = color; if (color) palette = [color]; else pickPalette(0); };
   // "five": the 5525 concert layout. "big": three panels 1.75x larger across the same arc (bulbs and balls above
   // are hidden to make room). Returns the main panel's centre height and scale for the cinema framing.
-  const BIG = 1.75;
+  const BIG = 1.49; // 33.4 x 18.8 m panels, as tall as fits under the rig
   let screenScale = 1;
   // Big and giant screens rise above the 19 m black backdrop; stretch it so the screens' edges stay on black
   // (otherwise black letterbox bars show against the lit wall above 19 m and the screen reads as a T).
   const backdropHeight = RIG_Y - 6;
+  const GIANT_SHAPES = { giant: null, giant239: 2.39, giant329: 32 / 9, floor: 16 / 9 };
+  let lastAspect = null; // the playing video's shape, crop included
   const setScreenLayout = layout => {
     const big = layout === "big";
-    const giantOn = layout === "giant";
+    const giantOn = layout in GIANT_SHAPES;
     const wallOn = layout === "wall";
+    giantShape = GIANT_SHAPES[layout] ?? null;
     giant.mesh.visible = giant.frame.visible = giantOn;
     wall.mesh.visible = wallOn;
+    ledFloor.mesh.visible = layout === "floor";
+    if (giantOn) fitGiant(giantShape ?? lastAspect ?? LED.panelWidth / LED.panelHeight);
     const tall = big || giantOn || wallOn;
     // The giant screen brings its own black frame above the rig, so the backdrop stops at the rig in every tall layout.
     backdrop.scale.y = tall ? RIG_Y / backdropHeight : 1;
@@ -811,6 +896,7 @@ export function buildStage(scene, walkables, climbables, roofLattice = null, ren
     }
     for (const object of overScreens) object.visible = !tall;
     showTowers();
+    refreshCentre();
   };
   // Cinema frames the main picture: the giant screen, the wall's middle tile, or the centre panel.
   const mainScreen = () => giant.mesh.visible ? { y: giant.mesh.position.y, scale: giant.mesh.scale.y / LED.panelHeight }
